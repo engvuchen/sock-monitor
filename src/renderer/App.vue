@@ -115,69 +115,58 @@ function setPaused(paused: boolean) {
 </script>
 
 <template>
-  <t-layout class="app-frame">
-    <t-aside class="sidebar" width="var(--sidebar-width)">
-      <div class="brand">
-        <span class="brand-mark"><ChartLineIcon size="24px" /></span>
-        <div><strong>Sock Monitor</strong><small>股票监控终端</small></div>
-      </div>
-      <t-menu :value="page" width="100%" aria-label="主导航">
-        <t-menu-item
-          v-for="(item, key) in pages" :key="key" :value="key"
+  <div class="app-frame">
+    <header class="topbar">
+      <div class="brand"><img src="../../assets/icon.png" alt="" width="38" height="38" />Sock Monitor</div>
+      <nav aria-label="主导航">
+        <button
+          v-for="(item, key) in pages" :key="key" type="button"
+          :aria-current="key === page ? 'page' : undefined"
           :aria-label="key === 'alerts' && noticeCount ? `${item.label}，${noticeCount} 条待查看或进行中` : item.label"
           @click="navigate(key)"
         >
-          <template #icon><component :is="item.icon" /></template>
-          <span class="nav-item-label">
-            <span>{{ item.label }}</span>
-            <t-tag v-if="key === 'alerts' && noticeCount" theme="danger" shape="round" size="small">{{ noticeCount }}</t-tag>
-          </span>
-        </t-menu-item>
-      </t-menu>
-      <div v-if="snapshot" class="sidebar-footer">
-        <span>AI 连接</span><strong>{{ aiMode }}</strong>
-        <span class="poll-interval">每 {{ snapshot.settings.pollSeconds }} 秒刷新</span>
-      </div>
-    </t-aside>
-
-    <t-layout class="workspace">
-      <t-header class="topbar" height="66px">
-        <span class="topbar-title">{{ pages[page].label }}</span>
-        <t-space size="small" align="center">
-          <t-tag v-if="!snapshot" variant="light">正在初始化</t-tag>
-          <template v-else>
-            <t-tag :theme="snapshot.paused ? 'warning' : 'success'" variant="light" shape="round">
-              <span class="status-dot" />{{ snapshot.paused ? '监控已暂停' : '监控运行中' }}
-            </t-tag>
-            <t-button variant="outline" @click="setPaused(!snapshot.paused)">
-              <template #icon><PlayIcon v-if="snapshot.paused" /><PauseIcon v-else /></template>
-              {{ snapshot.paused ? '恢复监控' : '暂停监控' }}
-            </t-button>
-            <t-button variant="outline" :loading="snapshot.refreshing" @click="run(api.refresh)">
-              <template #icon><RefreshIcon /></template>
-              {{ snapshot.refreshing ? '刷新中' : '立即刷新' }}
-            </t-button>
-          </template>
-          <t-tooltip :content="themeLabel">
-            <t-button shape="square" variant="outline" :aria-label="themeLabel" @click="toggleTheme">
-              <template #icon><SunnyIcon v-if="darkTheme" /><MoonIcon v-else /></template>
-            </t-button>
-          </t-tooltip>
-        </t-space>
-      </t-header>
-
-      <t-content class="workspace-content">
-        <t-alert v-if="notice" class="notice" theme="error" :message="notice" />
-        <template v-if="snapshot">
-          <WatchlistView v-if="page === 'stocks'" :snapshot="snapshot" :run="run" @open-alert="openAlert" />
-          <ReportsView
-            v-else-if="page === 'alerts'" :key="reportVisit" v-model:selected="selectedAlert"
-            :alerts="snapshot.alerts" @view-alert="viewAlert"
-          />
-          <SettingsView v-else :settings="snapshot.settings" />
+          <component :is="item.icon" size="18px" />{{ item.label }}
+          <t-tag v-if="key === 'alerts' && noticeCount" theme="danger" shape="round" size="small">{{ noticeCount }}</t-tag>
+        </button>
+      </nav>
+      <t-space size="small" align="center">
+        <t-tag v-if="!snapshot" variant="light">正在初始化</t-tag>
+        <template v-else>
+          <t-tag :theme="snapshot.paused ? 'warning' : 'success'" variant="light" shape="round">
+            <span class="status-dot" />{{ snapshot.paused ? '监控已暂停' : '监控运行中' }}
+          </t-tag>
+          <t-button variant="outline" @click="setPaused(!snapshot.paused)">
+            <template #icon><PlayIcon v-if="snapshot.paused" /><PauseIcon v-else /></template>
+            {{ snapshot.paused ? '恢复监控' : '暂停监控' }}
+          </t-button>
+          <t-button variant="outline" :loading="snapshot.refreshing" @click="run(api.refresh)">
+            <template #icon><RefreshIcon /></template>
+            {{ snapshot.refreshing ? '刷新中' : '立即刷新' }}
+          </t-button>
         </template>
-        <t-loading v-else-if="!notice" loading text="正在加载监控数据…" size="small" />
-      </t-content>
-    </t-layout>
-  </t-layout>
+        <t-tooltip :content="themeLabel">
+          <t-button shape="square" variant="outline" :aria-label="themeLabel" @click="toggleTheme">
+            <template #icon><SunnyIcon v-if="darkTheme" /><MoonIcon v-else /></template>
+          </t-button>
+        </t-tooltip>
+      </t-space>
+    </header>
+
+    <main class="workspace-content">
+      <t-alert v-if="notice" class="notice" theme="error" :message="notice" />
+      <template v-if="snapshot">
+        <WatchlistView v-if="page === 'stocks'" :snapshot="snapshot" :run="run" @open-alert="openAlert" />
+        <ReportsView
+          v-else-if="page === 'alerts'" :key="reportVisit" v-model:selected="selectedAlert"
+          :alerts="snapshot.alerts" @view-alert="viewAlert"
+        />
+        <SettingsView v-else :settings="snapshot.settings" />
+      </template>
+      <t-loading v-else-if="!notice" loading text="正在加载监控数据…" size="small" />
+    </main>
+    <footer v-if="snapshot" class="system-info">
+      <span>雪球行情 · 每 {{ snapshot.settings.pollSeconds }} 秒刷新</span>
+      <span>AI 调研 · {{ aiMode }}</span>
+    </footer>
+  </div>
 </template>

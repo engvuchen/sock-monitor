@@ -99,7 +99,10 @@ async function followLink(event: MouseEvent) {
     <div><h1>异动与 AI 调研</h1><p>回看预警触发时的行情、趋势和调研结果。</p></div>
   </section>
 
-  <div class="report-layout">
+  <t-card v-if="!alerts.length">
+    <t-empty class="panel-empty" title="暂无异动记录" description="触发预警或发起调研后，可在这里查看行情快照和调研报告。" />
+  </t-card>
+  <div v-else class="report-layout">
     <t-card class="timeline-card" header-bordered>
       <template #title><h2>异动时间线</h2></template>
       <template #actions><span class="muted">{{ filteredAlerts.length }} 条</span></template>

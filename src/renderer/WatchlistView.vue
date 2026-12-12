@@ -24,9 +24,9 @@ const stats = computed(() => {
   const quotes = Object.values(snapshot.quotes)
   return [
     { label: '监控标的', value: snapshot.stocks.length, icon: ChartLineIcon, tone: 'accent' },
-    { label: '上涨标的', value: quotes.filter((quote) => quote.percent > 0).length, icon: TrendingUpIcon, tone: 'up', color: 'var(--td-error-color)' },
-    { label: '下跌标的', value: quotes.filter((quote) => quote.percent < 0).length, icon: TrendingDownIcon, tone: 'down', color: 'var(--td-success-color)' },
-    { label: '异动记录', value: snapshot.alerts.filter(isLiveAlert).length, icon: ActivityIcon, tone: 'accent' },
+    { label: '上涨标的', value: quotes.filter((quote) => quote.percent > 0).length, icon: TrendingUpIcon, tone: 'up' },
+    { label: '下跌标的', value: quotes.filter((quote) => quote.percent < 0).length, icon: TrendingDownIcon, tone: 'down' },
+    { label: '异动记录', value: snapshot.alerts.filter(isLiveAlert).length, icon: ActivityIcon, tone: 'alert' },
   ]
 })
 
@@ -87,32 +87,24 @@ function research(stockSymbol: string, simulated: boolean) {
 </script>
 
 <template>
-  <section class="page-heading">
-    <div><h1>自选股监控</h1><p>跟踪 A 股、港股和美股，捕捉价格异动。</p></div>
-    <t-tag :theme="snapshot.error ? 'warning' : 'success'" variant="outline" shape="round">
-      <span class="status-dot" />雪球行情
-    </t-tag>
+  <section class="overview" aria-label="自选股监控概览">
+    <div class="overview-title">
+      <h1>监控概览</h1>
+      <span>{{ snapshot.lastUpdatedAt ? `最近刷新 ${displayTime(snapshot.lastUpdatedAt)}` : '等待首次刷新' }}</span>
+    </div>
+    <dl class="stats">
+      <div v-for="stat in stats" :key="stat.label" :class="stat.tone">
+        <dt><component :is="stat.icon" size="17px" />{{ stat.label }}</dt>
+        <dd>{{ stat.value }}</dd>
+      </div>
+    </dl>
+    <div class="radar" aria-hidden="true"><i /><i /><i /></div>
   </section>
-
-  <div class="stats">
-    <t-card v-for="stat in stats" :key="stat.label" class="stat-card" :bordered="true">
-      <t-statistic :title="stat.label" :value="stat.value" :color="stat.color" />
-      <span class="stat-icon" :class="stat.tone"><component :is="stat.icon" size="20px" /></span>
-    </t-card>
-  </div>
 
   <t-alert v-if="snapshot.error" class="notice" theme="error" :message="snapshot.error" />
   <t-card class="watchlist-card" :bordered="true">
-    <template #header>
-      <div class="card-heading">
-        <div>
-          <h2>自选列表</h2>
-          <p class="muted">{{ snapshot.lastUpdatedAt ? `最近刷新 ${displayTime(snapshot.lastUpdatedAt)}` : '添加股票后自动拉取行情' }}</p>
-        </div>
-      </div>
-    </template>
-
     <div class="watchlist-tools">
+      <h2>自选列表 <small>{{ rows.length }}</small></h2>
       <t-input v-model="search" class="stock-search" aria-label="搜索自选股" placeholder="搜索代码或名称" clearable>
         <template #prefix-icon><SearchIcon /></template>
       </t-input>
@@ -170,7 +162,16 @@ function research(stockSymbol: string, simulated: boolean) {
       </template>
       <template #empty>
         <t-empty v-if="query" title="未找到匹配的股票" description="试试其他股票代码或名称" />
-        <t-empty v-else title="自选列表为空" description="输入股票代码，添加第一只自选股" />
+        <div v-else class="first-stock">
+          <ChartLineIcon size="32px" />
+          <h3>添加第一只自选股</h3>
+          <p>输入 A 股、港股或美股代码，开始监控行情</p>
+          <div class="examples">
+            <t-button v-for="code in ['601138', '00700', 'AAPL']" :key="code" size="small" variant="outline" @click="symbol = code">
+              {{ code }}
+            </t-button>
+          </div>
+        </div>
       </template>
     </t-table>
   </t-card>
