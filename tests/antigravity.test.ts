@@ -16,8 +16,27 @@ afterEach(() => vi.unstubAllEnvs())
 
 describe('Antigravity', () => {
   it('报告 Prompt 包含市场快照、锚点和趋势上下文', () => {
+    const prompt = buildResearchPrompt(alert)
+    for (const text of ['SH601138', '2026-12-04T02:30:00.000Z', '持续下探', '参考价 98', '锚点 96.04', '较昨收 -3.96%', '相对参考价变化 -2.00%', '来源链接', '以行情时间为截止点', '无法联网']) expect(prompt).toContain(text)
+  })
+
+  it('模拟异动只解释测试数据，不要求检索实际公告', () => {
     const prompt = buildResearchPrompt({ ...alert, simulated: true })
-    for (const text of ['SH601138', '2026-12-04T02:30:00.000Z', '持续下探', '参考价 98', '锚点 96.04', '模拟异动', '来源链接']) expect(prompt).toContain(text)
+    expect(prompt).toContain('【模拟异动】')
+    expect(prompt).toContain('仅用测试数据')
+    expect(prompt).not.toContain('优先查公司和交易所公告')
+  })
+
+  it('手动调研不描述阈值触发', () => {
+    const prompt = buildResearchPrompt({ ...alert, kind: 'manual', threshold: null })
+    expect(prompt).toContain('手动调研')
+    expect(prompt).not.toContain('触发参考价')
+    expect(prompt).not.toContain('阈值')
+  })
+
+  it('昨收涨跌和日内回撤使用各自的比较基准', () => {
+    expect(buildResearchPrompt({ ...alert, kind: 'daily_threshold' })).toContain('以昨收为基准')
+    expect(buildResearchPrompt({ ...alert, kind: 'drawdown' })).toContain('以日内高点为参考价')
   })
 
   it('环境变量作为默认值，显式设置覆盖，并最多查询一次会话', async () => {
