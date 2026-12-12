@@ -50,23 +50,13 @@ npm start
 
 ### 1. agy CLI（默认，推荐）
 
-客户端默认使用本机 **Antigravity CLI（`agy`）**，无需 Python 环境。
+客户端默认使用本机 **Antigravity CLI（`agy`）**。
 
 - 需先在目标机器安装 `agy`（见上方「运行前提」），可执行文件默认填写 `agy`（会自动回退探测 `%LOCALAPPDATA%\agy\bin\agy.exe`）。
 - 默认参数模板为 `["--mode","auto","--model","gemini-4-hydrogen-low","--print","{prompt}"]`。含 `{prompt}` 的参数会替换为完整调研提示词；省略 `{prompt}` 时通过 stdin 传入。
 - 在「系统设置」点击 **测试连接** 会发送一条真实测试提示验证链路。[CLI 无交互模式](https://antigravity.google/docs/cli/headless/)
 
-### 2. Python SDK（可选）
-
-如需改用 Python SDK，在「系统设置 → 执行后端」切换为 **Python SDK**，填写 Python 解释器路径并安装官方包：
-
-```powershell
-python -m pip install -U google-antigravity
-```
-
-按 SDK 文档配置 `GEMINI_API_KEY` 或 Gemini Enterprise 认证，然后从可继承环境变量的会话启动客户端。[SDK 快速入门](https://antigravity.google/docs/sdk/quickstart/) · [认证配置](https://antigravity.google/docs/sdk/authentication/)
-
-### 3. 会话 API（可选）
+### 2. 会话 API（可选）
 
 选择 **会话 API** 后，填写已知本地语言服务地址和 CSRF Token，或设置 `ANTIGRAVITY_LS_ADDRESS`、`ANTIGRAVITY_CSRF_TOKEN` 并重新启动客户端。设置页的非空值优先，支持 `localhost`、`127.0.0.1` 和 `[::1]`。模型和可选项目 ID 使用本地服务接受的值。
 
