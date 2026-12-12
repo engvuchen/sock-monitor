@@ -1,6 +1,7 @@
 import type { AlertEvent } from '../shared/types'
 
-export const displayNumber = (value: number | null | undefined) => value == null ? '—' : value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 3 })
+const priceFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 3 })
+export const displayNumber = (value: number | null | undefined) => value == null ? '—' : priceFormat.format(value)
 export const displayChange = (value: number) => `${value > 0 ? '+' : ''}${displayNumber(value)}`
 export const displayPercent = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(2)}%`
 export const displayTime = (value: number) => new Date(value).toLocaleString('zh-CN', { hour12: false })

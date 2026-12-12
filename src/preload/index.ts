@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
-import type { StockMonitorApi } from '../shared/types'
+import type { Navigation, PanelApi, StockMonitorApi } from '../shared/types'
 
 function subscribe<T>(channel: string, listener: (value: T) => void) {
   const receive = (_event: IpcRendererEvent, value: T) => listener(value)
@@ -21,14 +21,26 @@ const stockMonitor: StockMonitorApi = {
   testConnection: (settings) => ipcRenderer.invoke('monitor:test', settings),
   openSource: (url) => ipcRenderer.invoke('monitor:open-source', url),
   onSnapshot: (listener) => subscribe('monitor:snapshot-push', listener),
-  onOpenAlert: (listener) => {
-    const unsubscribe = subscribe('monitor:open-alert', listener)
+  markRead: (id) => ipcRenderer.invoke('monitor:read', id),
+  onNavigate: (listener) => {
+    const unsubscribe = subscribe('monitor:navigate', listener)
     let active = true
-    void ipcRenderer.invoke('monitor:alert-ready').then((id: string | null) => {
-      if (active && id) listener(id)
+    void ipcRenderer.invoke('monitor:navigate-ready').then((target: Navigation | null) => {
+      if (active && target) listener(target)
     }).catch((error: unknown) => console.error('无法恢复通知跳转', error))
     return () => { active = false; unsubscribe() }
   },
 }
 
-contextBridge.exposeInMainWorld('stockMonitor', stockMonitor)
+if (location.pathname.endsWith('/panel.html')) {
+  const panel: PanelApi = {
+    onData: (listener) => subscribe('panel:data', listener),
+    open: (target) => ipcRenderer.invoke('panel:open', target),
+    hide: () => ipcRenderer.invoke('panel:hide'),
+    refresh: () => ipcRenderer.invoke('panel:refresh'),
+    setPaused: (paused) => ipcRenderer.invoke('panel:pause', paused),
+  }
+  contextBridge.exposeInMainWorld('panel', panel)
+} else {
+  contextBridge.exposeInMainWorld('stockMonitor', stockMonitor)
+}

@@ -8,11 +8,11 @@ import { Option as TOption, Select as TSelect } from 'tdesign-vue-next/es/select
 import { Switch as TSwitch } from 'tdesign-vue-next/es/switch'
 import { Textarea as TTextarea } from 'tdesign-vue-next/es/textarea'
 import { validateAi, validateSettings } from '../shared/settings'
-import type { AiSettings, AppSettings, ConnectionResult } from '../shared/types'
+import type { AiSettings, AppSettings, ConnectionResult, MonitorSnapshot } from '../shared/types'
 import { errorText } from './format'
 import RulesFormFields from './RulesFormFields.vue'
 
-const { settings } = defineProps<{ settings: AppSettings }>()
+const { settings, stocks, quotes } = defineProps<{ settings: AppSettings } & Pick<MonitorSnapshot, 'stocks' | 'quotes'>>()
 const { ai: initialAi, ...initialSettings } = settings
 const { cliArgs, ...aiFields } = initialAi
 const draft = reactive({ ...initialSettings, rules: { ...initialSettings.rules } })
@@ -103,7 +103,7 @@ async function test() {
   <t-form class="settings-layout" label-align="top" :disabled="saving || testing" @submit="save">
     <t-card header-bordered>
       <template #title><h2 class="settings-card-title"><NotificationIcon />监控与通知</h2></template>
-      <template #subtitle><span class="settings-card-subtitle">管理行情刷新频率、系统通知和托盘行为。</span></template>
+      <template #subtitle><span class="settings-card-subtitle">管理行情刷新频率和系统通知。</span></template>
       <div class="form-grid">
         <t-form-item label="轮询间隔（秒）" for="poll-seconds" required-mark>
           <t-input-number
@@ -114,12 +114,37 @@ async function test() {
         <t-form-item label="雪球 Cookie" for="manual-cookie" help="可选。留空时自动获取 Cookie。">
           <t-input id="manual-cookie" v-model="draft.manualCookie" type="password" autocomplete="off" placeholder="使用自动获取" />
         </t-form-item>
-        <t-form-item label="关闭窗口时留在系统托盘" for="close-to-tray">
-          <t-switch id="close-to-tray" v-model="draft.closeToTray" />
-        </t-form-item>
         <t-form-item label="发送系统通知" for="notifications">
           <t-switch id="notifications" v-model="draft.notifications" />
         </t-form-item>
+      </div>
+    </t-card>
+
+    <t-card header-bordered>
+      <template #title><h2 class="settings-card-title"><NotificationIcon />托盘与快捷盯盘</h2></template>
+      <template #subtitle><span class="settings-card-subtitle">双击打开主界面，右键查看快捷菜单。涨跌幅用红涨绿跌表示方向。</span></template>
+      <div class="form-grid">
+        <t-form-item label="托盘图标模式">
+          <t-select v-model="draft.trayMode">
+            <t-option value="unread" label="未读异动数量" />
+            <t-option value="percent" label="关注股票涨跌幅" />
+            <t-option value="status" label="运行状态" />
+          </t-select>
+        </t-form-item>
+        <t-form-item label="关注股票（优先显示）">
+          <t-select v-model="draft.traySymbol" filterable placeholder="自选列表第一只">
+            <t-option value="" label="自选列表第一只" />
+            <t-option v-for="{ symbol } in stocks" :key="symbol" :value="symbol" :label="[quotes[symbol]?.name, symbol].join(' ').trim()" />
+          </t-select>
+        </t-form-item>
+        <t-form-item label="面板显示行数（超出可滚动）">
+          <t-input-number v-model="draft.trayRows" :min="1" :max="8" :decimal-places="0" />
+        </t-form-item>
+        <t-form-item label="悬停显示行情"><t-switch v-model="draft.trayTooltip" /></t-form-item>
+        <t-form-item label="单击显示迷你面板"><t-switch v-model="draft.trayClick" /></t-form-item>
+        <t-form-item label="异动优先显示"><t-switch v-model="draft.trayAlertsFirst" /></t-form-item>
+        <t-form-item label="关闭窗口时留在系统托盘"><t-switch v-model="draft.closeToTray" /></t-form-item>
+        <t-form-item label="有自选股时启动到托盘"><t-switch v-model="draft.startInTray" /></t-form-item>
       </div>
     </t-card>
 

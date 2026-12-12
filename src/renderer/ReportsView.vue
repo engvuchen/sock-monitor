@@ -56,8 +56,12 @@ const details = computed(() => {
   ]
 })
 
-watch(() => alert.value?.id, (id) => {
-  linkError.value = ''
+watch(() => alert.value?.id, () => { linkError.value = '' })
+const visible = ref(!document.hidden)
+function updateVisibility() { visible.value = !document.hidden }
+onMounted(() => document.addEventListener('visibilitychange', updateVisibility))
+onUnmounted(() => document.removeEventListener('visibilitychange', updateVisibility))
+watch(() => visible.value && alert.value?.unread ? alert.value.id : undefined, (id) => {
   if (id) emit('viewAlert', id)
 }, { immediate: true })
 
@@ -119,7 +123,7 @@ async function followLink(event: MouseEvent) {
             <PlayCircleIcon v-if="item.simulated" /><LightbulbIcon v-else-if="item.kind === 'manual'" /><ActivityIcon v-else />
           </span>
           <span class="timeline-info">
-            <strong>{{ item.quote.name }}</strong>
+            <strong><span v-if="item.unread" class="up">● </span>{{ item.quote.name }}</strong>
             <small>{{ item.simulated ? '模拟 · ' : '' }}{{ ALERT_LABELS[item.kind] }}</small>
             <time>{{ displayTime(item.createdAt) }}</time>
           </span>

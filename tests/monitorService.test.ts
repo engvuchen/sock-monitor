@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Antigravity } from '../src/main/antigravity'
 import { MonitorService } from '../src/main/monitorService'
+import { badgeBitmap, scheduleMidnight, trayModel } from '../src/main/trayModel'
 import { Store } from '../src/main/store'
 import { XueqiuClient } from '../src/main/xueqiu'
 import type { AiReport, StockQuote } from '../src/shared/types'
@@ -168,4 +169,119 @@ test('调研结果写入失败时显示错误，后续任务仍能完成', async
   await vi.advanceTimersByTimeAsync(0)
   expect(service.snapshot().error).toBe('调研结果保存失败。磁盘已满')
   expect(store.current.alerts[0]).toMatchObject({ id: second, report: { status: 'completed' } })
+  service.removeStock('AAPL')
+  expect(service.snapshot().error).toBe('调研结果保存失败。磁盘已满')
+})
+
+test('已读状态在调研完成后保留，手动和模拟调研不计入托盘', async ({ monitor }) => {
+  const { service, research, directory } = monitor
+  let finish!: (report: AiReport) => void
+  research.mockReturnValueOnce(new Promise<AiReport>((resolve) => { finish = resolve }))
+  await service.refresh()
+  const [alert] = service.snapshot().alerts
+  service.research('AAPL', true)
+  service.research('AAPL', false)
+  const { panel, tooltip, badge } = trayModel(service.snapshot())
+  expect(panel.alerts.map((item) => item.id)).toEqual([alert.id])
+  expect(tooltip).toContain('今日异动 1 次 · 未读 1 条')
+  expect(badge.text).toBe('1')
+  const many = trayModel({ ...service.snapshot(), alerts: Array(12).fill(alert) })
+  expect(many.badge.text).toBe('9+')
+  expect(many.tooltip).toContain('未读 12 条')
+  service.markRead(alert.id)
+  finish({ status: 'completed' })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(trayModel(service.snapshot()).panel.unread).toBe(0)
+  expect(new Store(join(directory, 'data.json')).current.alerts.at(-1)).toMatchObject({
+    unread: false, report: { status: 'completed' },
+  })
+})
+
+test('关注股优先、摘要限制三只、暂停和大幅涨跌的图标', async ({ monitor }) => {
+  const { service, store } = monitor
+  service.setPaused(true)
+  await service.refresh()
+  store.update({ stocks: ['MSFT', 'TSLA', 'GOOG', 'AAPL'].map((symbol) => ({ symbol, rules: {} })) })
+  service.saveSettings({ ...store.current.settings, traySymbol: 'AAPL', trayMode: 'percent' })
+  const snapshot = service.snapshot()
+  const { panel, tooltip, badge } = trayModel(snapshot)
+  expect(panel.rows.map((row) => row.symbol)).toEqual(['AAPL', 'MSFT', 'TSLA', 'GOOG'])
+  expect(tooltip.split('\n')[1]).toBe('Apple 97.00 -3.00%')
+  expect(tooltip).not.toContain('GOOG')
+  expect(badge.text).toBe('3.0')
+  for (const [percent, text] of [[2.34, '2.3'], [-10.23, '10'], [102, '99+']] as const) {
+    const next = trayModel({ ...snapshot, quotes: { AAPL: { ...quote, percent } } }).badge
+    expect(next.text).toBe(text)
+    expect(badgeBitmap(next, 16, Buffer.alloc(1024))).toHaveLength(1024)
+  }
+  service.removeStock('AAPL')
+  expect(store.current.settings.traySymbol).toBe('')
+  service.saveSettings({ ...store.current.settings, trayTooltip: false, trayMode: 'status' })
+  expect(trayModel(service.snapshot())).toMatchObject({ tooltip: '股票监控 · 已暂停', badge: { text: 'II' } })
+})
+
+test('托盘按股票区分行情缺失、整批失败和恢复，不展示缓存涨跌幅', async ({ monitor }) => {
+  const { service, store, quotes } = monitor
+  const apple = { ...quote, percent: 2.3, current: 102.3 }
+  const msft = { ...quote, symbol: 'MSFT', name: 'Microsoft', percent: 1 }
+  store.update({ stocks: ['MSFT', 'AAPL'].map((symbol) => ({ symbol, rules: {} })) })
+  service.saveSettings({ ...store.current.settings, trayMode: 'percent', traySymbol: 'AAPL' })
+  quotes.mockResolvedValueOnce([apple, msft]).mockResolvedValueOnce([msft])
+  await service.refresh()
+  expect(trayModel(service.snapshot()).badge.text).toBe('2.3')
+  await service.refresh()
+  const partial = trayModel(service.snapshot())
+  expect(partial.badge.text).toBe('!')
+  expect(partial.tooltip).toContain('Apple 更新失败')
+  expect(partial.tooltip).not.toContain('+2.30%')
+  expect(partial.panel.rows[0].percent).toBeUndefined()
+  expect(partial.panel.rows[1].percent).toBe(1)
+  expect(service.snapshot().quotes.AAPL).toEqual(apple)
+
+  quotes.mockResolvedValueOnce([apple]).mockRejectedValueOnce(new Error('断网')).mockResolvedValueOnce([apple, msft])
+  await service.refresh()
+  expect(trayModel(service.snapshot()).badge.text).toBe('2.3')
+  service.setPaused(true)
+  await service.refresh()
+  expect(trayModel(service.snapshot()).badge.text).toBe('!')
+  await service.refresh()
+  expect(trayModel(service.snapshot()).badge.text).toBe('2.3')
+})
+
+test('暂停跨本地午夜后今日异动清零，保留未读且不请求行情', async ({ monitor }) => {
+  const { service, quotes } = monitor
+  vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 59, 500))
+  await service.refresh()
+  service.setPaused(true)
+  let tooltip = trayModel(service.snapshot()).tooltip
+  scheduleMidnight(() => { tooltip = trayModel(service.snapshot()).tooltip })
+  await vi.advanceTimersByTimeAsync(499)
+  expect(tooltip).toContain('今日异动 1 次 · 未读 1 条')
+  await vi.advanceTimersByTimeAsync(1)
+  expect(tooltip).toContain('今日异动 0 次 · 未读 1 条')
+  expect(quotes).toHaveBeenCalledTimes(1)
+})
+
+test('暂停时删除缺失股立即重算错误，最后一只缺失股移除后恢复正常', async ({ monitor }) => {
+  const { service, store, quotes, publish } = monitor
+  store.update({ stocks: ['AAPL', 'TSLA', 'MSFT'].map((symbol) => ({ symbol, rules: {} })) })
+  service.setPaused(true)
+  quotes.mockResolvedValueOnce([{ ...quote, symbol: 'MSFT' }])
+  await service.refresh()
+  expect(service.snapshot().error).toContain('AAPL、TSLA')
+  service.removeStock('TSLA')
+  expect(service.snapshot().error).toBe('雪球未返回有效行情：AAPL。请核对代码或稍后刷新。')
+  service.removeStock('AAPL')
+  expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ missingQuotes: [], error: null }))
+  expect(trayModel(service.snapshot()).panel.error).toBeNull()
+  expect(quotes).toHaveBeenCalledTimes(1)
+})
+
+test('删除股票不把请求失败误报为个股行情缺失', async ({ monitor }) => {
+  const { service, store, quotes } = monitor
+  store.update({ stocks: ['AAPL', 'MSFT'].map((symbol) => ({ symbol, rules: {} })) })
+  quotes.mockRejectedValueOnce(new Error('断网'))
+  await service.refresh()
+  service.removeStock('AAPL')
+  expect(service.snapshot()).toMatchObject({ missingQuotes: ['MSFT'], error: '行情更新失败。断网' })
 })

@@ -53,6 +53,6 @@ export class ResearchQueue {
   }
 
   private save(alert: AlertEvent) {
-    this.store.update({ alerts: this.store.current.alerts.map((item) => item.id === alert.id ? alert : item) })
+    this.store.update({ alerts: this.store.current.alerts.map((item) => item.id === alert.id ? { ...item, report: alert.report } : item) })
   }
 }

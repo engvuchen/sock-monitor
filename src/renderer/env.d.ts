@@ -1,6 +1,6 @@
 import 'tdesign-vue-next/global'
-import type { StockMonitorApi } from '../shared/types'
+import type { PanelApi, StockMonitorApi } from '../shared/types'
 
 declare global {
-  interface Window { stockMonitor: StockMonitorApi }
+  interface Window { panel: PanelApi; stockMonitor: StockMonitorApi }
 }

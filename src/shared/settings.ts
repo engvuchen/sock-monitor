@@ -3,6 +3,13 @@ import type { AiSettings, AlertRules, AppSettings } from './types'
 export const DEFAULT_SETTINGS: AppSettings = {
   pollSeconds: 30,
   closeToTray: true,
+  startInTray: true,
+  trayMode: 'unread',
+  traySymbol: '',
+  trayTooltip: true,
+  trayClick: true,
+  trayRows: 5,
+  trayAlertsFirst: true,
   notifications: true,
   manualCookie: '',
   rules: { dailyThreshold: -2, stepDown: 2, drawdown: null, cooldownMinutes: 5 },
@@ -41,6 +48,9 @@ export function validateAi(settings: AiSettings) {
 
 export function validateSettings(settings: AppSettings) {
   numberInRange(settings.pollSeconds, 5, 3600, '轮询间隔（秒）')
+  if (!['unread', 'percent', 'status'].includes(settings.trayMode)) throw new Error('无效的托盘图标模式。')
+  numberInRange(settings.trayRows, 1, 8, '面板显示行数')
+  if (!Number.isInteger(settings.trayRows)) throw new Error('面板显示行数须为整数。')
   validateRules(settings.rules)
   validateAi(settings.ai)
 }

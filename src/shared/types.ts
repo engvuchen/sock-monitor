@@ -54,6 +54,7 @@ export interface AlertEvent extends AlertSignal {
   id: string
   createdAt: number
   quote: StockQuote
+  unread?: boolean
   simulated: boolean
   report: AiReport
 }
@@ -82,6 +83,13 @@ export interface AiSettings {
 export interface AppSettings {
   pollSeconds: number
   closeToTray: boolean
+  startInTray: boolean
+  trayMode: 'unread' | 'percent' | 'status'
+  traySymbol: string
+  trayTooltip: boolean
+  trayClick: boolean
+  trayRows: number
+  trayAlertsFirst: boolean
   notifications: boolean
   manualCookie: string
   rules: AlertRules
@@ -91,6 +99,7 @@ export interface AppSettings {
 export interface MonitorSnapshot {
   stocks: StockConfig[]
   quotes: Record<string, StockQuote>
+  missingQuotes: string[]
   trends: Record<string, TrendState>
   alerts: AlertEvent[]
   settings: AppSettings
@@ -103,6 +112,17 @@ export interface MonitorSnapshot {
 export interface ConnectionResult {
   ok: boolean
   message: string
+}
+
+export type Navigation = { page: 'settings' } | { page: 'stocks'; symbol: string } | { page: 'alerts'; id?: string }
+
+export type PanelData = ReturnType<typeof import('../main/trayModel').trayModel>['panel']
+export interface PanelApi {
+  onData(listener: (data: PanelData) => void): () => void
+  open(target?: Navigation): Promise<void>
+  refresh(): Promise<void>
+  setPaused(paused: boolean): Promise<void>
+  hide(): Promise<void>
 }
 
 export interface StockMonitorApi {
@@ -118,7 +138,8 @@ export interface StockMonitorApi {
   testConnection(settings: AiSettings): Promise<ConnectionResult>
   openSource(url: string): Promise<void>
   onSnapshot(listener: (snapshot: MonitorSnapshot) => void): () => void
-  onOpenAlert(listener: (id: string) => void): () => void
+  markRead(id: string): Promise<void>
+  onNavigate(listener: (target: Navigation) => void): () => void
 }
 
 export const ALERT_LABELS: Record<AlertKind, string> = {

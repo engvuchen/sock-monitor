@@ -16,6 +16,7 @@ export default defineConfig({
   build: {
     outDir: 'dist/renderer',
     rollupOptions: {
+      input: ['index.html', 'panel.html'],
       output: {
         manualChunks(id) {
           if (/\/node_modules\/(?:vue|@vue|lodash-es)\//.test(id)) return 'vendor'

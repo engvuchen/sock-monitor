@@ -1,23 +1,23 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { AiSettings, AlertEvent, AlertRules, AppSettings } from '../shared/types'
+import type { AiSettings, AlertEvent, AlertRules, AppSettings, Navigation } from '../shared/types'
 import { ALERT_LABELS } from '../shared/types'
 import { Antigravity, messageOf } from './antigravity'
 import { MonitorService } from './monitorService'
+import { createTray } from './tray'
 import { Store } from './store'
 import { XueqiuClient } from './xueqiu'
 
 app.setAppUserModelId('com.sockmonitor.app')
 
 let window: BrowserWindow | null = null
-let tray: Tray | null = null
+let tray: ReturnType<typeof createTray> | undefined
 let service: MonitorService | undefined
 let quitting = false
 let rendererListening = false
-let pendingAlert: string | null = null
-let trayPaused: boolean | undefined
+let pendingTarget: Navigation | null = null
 const notifications = new Set<Notification>()
 const page = join(__dirname, '../renderer/index.html')
 const pageUrl = pathToFileURL(page).href
@@ -30,7 +30,7 @@ function showWindow() {
   if (!window) {
     const created = new BrowserWindow({
       width: 1340, height: 850, minWidth: 920, minHeight: 640, show: false,
-      backgroundColor: '#f3f3f3', icon, autoHideMenuBar: true,
+      backgroundColor: '#f4f7fb', icon, autoHideMenuBar: true,
       webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
     })
     window = created
@@ -46,6 +46,7 @@ function showWindow() {
     created.on('closed', () => {
       window = null
       rendererListening = false
+      if (!quitting) app.quit()
     })
     created.once('ready-to-show', () => {
       created.show()
@@ -63,25 +64,11 @@ function showWindow() {
   window.focus()
 }
 
-function reportToUser(action: () => unknown) {
-  try {
-    action()
-  } catch (error) {
-    dialog.showErrorBox('Sock Monitor 操作失败', messageOf(error))
-  }
-}
-
-function setTrayMenu(monitor: MonitorService, paused: boolean) {
-  if (paused === trayPaused) return
-  trayPaused = paused
-  tray?.setContextMenu(Menu.buildFromTemplate([
-    { label: '打开主界面', click: showWindow },
-    { type: 'separator' },
-    { label: paused ? '恢复监控' : '暂停监控', click: () => reportToUser(() => monitor.setPaused(!paused)) },
-    { label: '立即刷新', click: () => void monitor.refresh() },
-    { type: 'separator' },
-    { label: '退出程序', click: () => app.quit() },
-  ]))
+function openWindow(target?: Navigation) {
+  showWindow()
+  if (!target) return
+  if (rendererListening && window) window.webContents.send('monitor:navigate', target)
+  else pendingTarget = target
 }
 
 function notify(alert: AlertEvent) {
@@ -92,9 +79,7 @@ function notify(alert: AlertEvent) {
   })
   notifications.add(notification)
   notification.once('click', () => {
-    showWindow()
-    if (rendererListening && window) window.webContents.send('monitor:open-alert', alert.id)
-    else pendingAlert = alert.id
+    openWindow({ page: 'alerts', id: alert.id })
     notifications.delete(notification)
   })
   notification.once('close', () => { notifications.delete(notification) })
@@ -126,11 +111,12 @@ function registerIpc(monitor: MonitorService, ai: Antigravity) {
   handle('research', (symbol: string, simulated: boolean) => monitor.research(symbol, simulated))
   handle('retry', (id: string) => monitor.retryResearch(id))
   handle('test', (settings: AiSettings) => ai.test(settings))
-  handle('alert-ready', () => {
+  handle('read', (id: string) => monitor.markRead(id))
+  handle('navigate-ready', () => {
     rendererListening = true
-    const id = pendingAlert
-    pendingAlert = null
-    return id
+    const target = pendingTarget
+    pendingTarget = null
+    return target
   })
   handle('open-source', (source: string) => {
     const url = URL.parse(source)
@@ -144,7 +130,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => { if (app.isReady() && service) showWindow() })
   app.on('activate', () => { if (service) showWindow() })
-  app.on('window-all-closed', () => { if (!quitting && !service?.snapshot().settings.closeToTray) app.quit() })
+  app.on('window-all-closed', () => { /* 托盘模式下允许所有窗口关闭。 */ })
   app.on('before-quit', () => {
     quitting = true
     service?.stop()
@@ -158,15 +144,13 @@ if (!app.requestSingleInstanceLock()) {
     const ai = new Antigravity(researchDirectory)
     const monitor = new MonitorService(store, new XueqiuClient(), ai, (snapshot) => {
       if (window && !window.webContents.isDestroyed()) window.webContents.send('monitor:snapshot-push', snapshot)
-      setTrayMenu(monitor, snapshot.paused)
+      tray?.update(snapshot)
     }, notify)
     service = monitor
-    tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 20, height: 20 }))
-    tray.setToolTip('Sock Monitor · 股票异动监控')
-    tray.on('double-click', showWindow)
-    setTrayMenu(monitor, store.current.paused)
     registerIpc(monitor, ai)
-    showWindow()
+    const panelUrl = new URL('panel.html', rendererDevUrl ?? pageUrl).href
+    tray = createTray(monitor, icon, panelUrl, join(__dirname, 'preload.cjs'), openWindow)
+    if (!store.current.settings.startInTray || !store.current.stocks.length) showWindow()
     monitor.start()
   }).catch((error: unknown) => {
     dialog.showErrorBox('Sock Monitor 启动失败', messageOf(error))

@@ -10,6 +10,7 @@ import { normalizeSymbol, XueqiuClient } from './xueqiu'
 
 export class MonitorService {
   private quotes: Record<string, StockQuote> = {}
+  private missingQuotes: string[] = []
   private lastUpdatedAt: number | null = null
   private error: string | null = null
   private readonly scheduler: RefreshScheduler
@@ -34,7 +35,13 @@ export class MonitorService {
   }
 
   snapshot(): MonitorSnapshot {
-    return { ...this.store.current, quotes: { ...this.quotes }, refreshing: this.scheduler.refreshing, lastUpdatedAt: this.lastUpdatedAt, error: this.error }
+    const missingError = this.missingQuotes.length
+      ? `雪球未返回有效行情：${this.missingQuotes.join('、')}。请核对代码或稍后刷新。`
+      : null
+    return {
+      ...this.store.current, quotes: { ...this.quotes }, missingQuotes: [...this.missingQuotes],
+      refreshing: this.scheduler.refreshing, lastUpdatedAt: this.lastUpdatedAt, error: this.error ?? missingError,
+    }
   }
 
   start() {
@@ -57,12 +64,15 @@ export class MonitorService {
   }
 
   removeStock(symbol: string) {
-    const { stocks, trends } = this.store.current
+    const { stocks, trends, settings } = this.store.current
     const remainingTrends = { ...trends }
     delete remainingTrends[symbol]
-    this.store.update({ stocks: stocks.filter((stock) => stock.symbol !== symbol), trends: remainingTrends })
+    this.store.update({
+      stocks: stocks.filter((stock) => stock.symbol !== symbol), trends: remainingTrends,
+      settings: settings.traySymbol === symbol ? { ...settings, traySymbol: '' } : settings,
+    })
     delete this.quotes[symbol]
-    if (!this.store.current.stocks.length) this.error = null
+    this.missingQuotes = this.missingQuotes.filter((item) => item !== symbol)
     this.emit()
   }
 
@@ -107,6 +117,14 @@ export class MonitorService {
     }, false))
   }
 
+  markRead(id: string) {
+    const { alerts } = this.store.current
+    const alert = alerts.find((item) => item.id === id)
+    if (!alert?.unread) return
+    this.store.update({ alerts: alerts.map((item) => item === alert ? { ...item, unread: false } : item) })
+    this.emit()
+  }
+
   retryResearch(id: string) {
     this.researchQueue.retry(id)
   }
@@ -114,17 +132,26 @@ export class MonitorService {
   private async poll() {
     const { stocks, settings } = this.store.current
     if (!stocks.length) return
+    const requested = stocks.map((stock) => stock.symbol)
+    let incoming: StockQuote[]
     try {
-      const requested = stocks.map((stock) => stock.symbol)
-      const incoming = await this.market.quotes(requested, settings.manualCookie)
-      if (this.scheduler.isStopped) return
+      incoming = await this.market.quotes(requested, settings.manualCookie)
+    } catch (error) {
+      const remaining = new Set(this.store.current.stocks.map((stock) => stock.symbol))
+      this.missingQuotes = requested.filter((symbol) => remaining.has(symbol))
+      this.error = `行情更新失败。${messageOf(error)}`
+      return
+    }
+    if (this.scheduler.isStopped) return
+    try {
       const now = Date.now()
-      const { quotes, trends, changed, signals, missing } = evaluateQuoteBatch(requested, incoming, this.snapshot(), now)
+      const { quotes, trends, changed, signals, missing, received } = evaluateQuoteBatch(requested, incoming, this.snapshot(), now)
       this.quotes = quotes
-      const created = signals.map(({ quote, signal }) => createAlert(quote, signal, false))
+      this.missingQuotes = missing
+      const created = signals.map(({ quote, signal }) => ({ ...createAlert(quote, signal, false), unread: true }))
       if (changed) this.store.update({ trends, alerts: [...created, ...this.store.current.alerts] })
-      if (incoming.length) this.lastUpdatedAt = now
-      this.error = missing.length ? `雪球未返回有效行情：${missing.join('、')}。请核对代码或稍后刷新。` : null
+      if (received) this.lastUpdatedAt = now
+      this.error = null
       for (const alert of created) this.researchQueue.start(alert)
     } catch (error) {
       this.error = `行情更新失败。${messageOf(error)}`

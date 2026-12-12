@@ -19,7 +19,7 @@ const { snapshot, run } = defineProps<{
 const emit = defineEmits<{ openAlert: [id: string] }>()
 const api = window.stockMonitor
 const symbol = ref('')
-const search = ref('')
+const search = defineModel<string>('search', { required: true })
 const adding = ref(false)
 const editing = shallowRef<StockConfig>()
 
@@ -101,7 +101,17 @@ function research(stockSymbol: string, simulated: boolean) {
         <dd>{{ stat.value }}</dd>
       </div>
     </dl>
-    <div class="radar" aria-hidden="true"><i /><i /><i /></div>
+    <svg class="overview-chart" viewBox="0 0 360 160" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 40H360M0 80H360M0 120H360M60 0V160M120 0V160M180 0V160M240 0V160M300 0V160"
+        stroke="currentColor" opacity=".12" />
+      <g fill="currentColor" opacity=".22">
+        <rect v-for="(height, i) in [18, 24, 32, 19, 28, 39, 54, 32, 43, 61, 49, 66, 82, 63, 74, 96]"
+          :key="i" :x="i * 22" :y="160 - height" width="13" :height="height" rx="2" />
+      </g>
+      <path d="M0 122 55 94 76 107 137 68 167 91 211 58 236 73 272 38 297 54 336 23"
+        fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+      <circle cx="336" cy="23" r="5" fill="#bde9ff" stroke="#60a5fa" stroke-opacity=".28" stroke-width="10" />
+    </svg>
   </section>
 
   <t-alert v-if="snapshot.error" class="notice" theme="error" :message="snapshot.error" />

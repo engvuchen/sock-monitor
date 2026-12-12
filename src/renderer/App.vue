@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, shallowRef, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, watchEffect } from 'vue'
 import { ActivityIcon, ChartLineIcon, MoonIcon, PauseIcon, PlayIcon, RefreshIcon, SettingIcon, SunnyIcon } from 'tdesign-icons-vue-next'
 import { Space as TSpace } from 'tdesign-vue-next/es/space'
 import { Tooltip as TTooltip } from 'tdesign-vue-next/es/tooltip'
-import type { MonitorSnapshot } from '../shared/types'
-import { errorText, isLiveAlert } from './format'
+import type { MonitorSnapshot, Navigation } from '../shared/types'
+import { errorText } from './format'
 import WatchlistView from './WatchlistView.vue'
 
 const ReportsView = defineAsyncComponent(() => import('./ReportsView.vue'))
@@ -22,22 +22,8 @@ const snapshot = shallowRef<MonitorSnapshot>()
 const page = ref<Page>('stocks')
 const selectedAlert = ref<string>()
 const reportVisit = ref(0)
-const viewedKey = 'sock-monitor-viewed-alerts'
-function loadViewedAlerts(): string[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(viewedKey) ?? '[]')
-    return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === 'string') : []
-  } catch {
-    return []
-  }
-}
-const viewedAlerts = reactive(new Set<string>(loadViewedAlerts()))
-function persistViewedAlerts() {
-  localStorage.setItem(viewedKey, JSON.stringify([...viewedAlerts].slice(-200)))
-}
-const noticeCount = computed(() => snapshot.value?.alerts.filter((alert) =>
-  alert.report.status === 'pending' || (isLiveAlert(alert) && !viewedAlerts.has(alert.id)),
-).length ?? 0)
+const stockSearch = ref('')
+const noticeCount = computed(() => snapshot.value?.alerts.filter((alert) => alert.unread || alert.report.status === 'pending').length ?? 0)
 const notice = ref('')
 const subscriptions: Array<() => void> = []
 const themeKey = 'sock-monitor-theme'
@@ -59,23 +45,13 @@ function toggleTheme() {
   localStorage.setItem(themeKey, darkTheme.value ? 'dark' : 'light')
 }
 
-watchEffect(() => {
-  if (page.value !== 'alerts' || !snapshot.value) return
-  let changed = false
-  for (const alert of snapshot.value.alerts) {
-    if (isLiveAlert(alert) && !viewedAlerts.has(alert.id)) {
-      viewedAlerts.add(alert.id)
-      changed = true
-    }
+function openTarget(target: Navigation) {
+  if (target.page === 'alerts') {
+    selectedAlert.value = target.id
+    reportVisit.value++
   }
-  if (changed) persistViewedAlerts()
-})
-
-function viewAlert(id: string) {
-  if (!viewedAlerts.has(id)) {
-    viewedAlerts.add(id)
-    persistViewedAlerts()
-  }
+  stockSearch.value = target.page === 'stocks' ? target.symbol : ''
+  navigate(target.page)
 }
 
 function navigate(next: Page) {
@@ -83,14 +59,8 @@ function navigate(next: Page) {
   notice.value = ''
 }
 
-function openAlert(id: string) {
-  selectedAlert.value = id
-  reportVisit.value++
-  navigate('alerts')
-}
-
 onMounted(async () => {
-  subscriptions.push(api.onSnapshot((value) => { snapshot.value = value }), api.onOpenAlert(openAlert))
+  subscriptions.push(api.onSnapshot((value) => { snapshot.value = value }), api.onNavigate(openTarget))
   try {
     const initial = await api.snapshot()
     if (!snapshot.value) snapshot.value = initial
@@ -133,8 +103,8 @@ function setPaused(paused: boolean) {
       <t-space size="small" align="center">
         <t-tag v-if="!snapshot" variant="light">正在初始化</t-tag>
         <template v-else>
-          <t-tag :theme="snapshot.paused ? 'warning' : 'success'" variant="light" shape="round">
-            <span class="status-dot" />{{ snapshot.paused ? '监控已暂停' : '监控运行中' }}
+          <t-tag :theme="snapshot.paused ? 'warning' : snapshot.error ? 'danger' : 'primary'" variant="light" shape="round">
+            <span class="status-dot" />{{ snapshot.paused ? '监控已暂停' : snapshot.error ? '监控异常' : '监控运行中' }}
           </t-tag>
           <t-button variant="outline" @click="setPaused(!snapshot.paused)">
             <template #icon><PlayIcon v-if="snapshot.paused" /><PauseIcon v-else /></template>
@@ -156,12 +126,12 @@ function setPaused(paused: boolean) {
     <main class="workspace-content">
       <t-alert v-if="notice" class="notice" theme="error" :message="notice" />
       <template v-if="snapshot">
-        <WatchlistView v-if="page === 'stocks'" :snapshot="snapshot" :run="run" @open-alert="openAlert" />
+        <WatchlistView v-model:search="stockSearch" v-if="page === 'stocks'" :snapshot="snapshot" :run="run" @open-alert="openTarget({ page: 'alerts', id: $event })" />
         <ReportsView
           v-else-if="page === 'alerts'" :key="reportVisit" v-model:selected="selectedAlert"
-          :alerts="snapshot.alerts" @view-alert="viewAlert"
+          :alerts="snapshot.alerts" @view-alert="run(() => api.markRead($event))"
         />
-        <SettingsView v-else :settings="snapshot.settings" />
+        <SettingsView v-else :stocks="snapshot.stocks" :quotes="snapshot.quotes" :settings="snapshot.settings" />
       </template>
       <t-loading v-else-if="!notice" loading text="正在加载监控数据…" size="small" />
     </main>
