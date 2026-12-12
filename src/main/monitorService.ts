@@ -1,34 +1,40 @@
-import { randomUUID } from 'node:crypto'
-import type { AlertEvent, AlertRules, AlertSignal, AppSettings, MonitorSnapshot, StockQuote } from '../shared/types'
+import type { AlertEvent, AlertRules, AppSettings, MonitorSnapshot, StockQuote } from '../shared/types'
 import { validateRules, validateSettings } from '../shared/settings'
-import { AlertEngine } from './alertEngine'
+import { createAlert, simulateAlert } from './alertEvents'
 import { Antigravity, messageOf } from './antigravity'
+import { evaluateQuoteBatch } from './quoteBatch'
+import { RefreshScheduler } from './refreshScheduler'
+import { ResearchQueue } from './researchQueue'
 import { Store } from './store'
 import { normalizeSymbol, XueqiuClient } from './xueqiu'
 
 export class MonitorService {
-  private engine: AlertEngine
   private quotes: Record<string, StockQuote> = {}
   private lastUpdatedAt: number | null = null
   private error: string | null = null
-  private timer?: ReturnType<typeof setTimeout>
-  private activeRefresh?: Promise<void>
-  private researchQueue = Promise.resolve()
-  private refreshQueued = false
-  private stopped = false
+  private readonly scheduler: RefreshScheduler
+  private readonly researchQueue: ResearchQueue
 
   constructor(
     private readonly store: Store,
     private readonly market: XueqiuClient,
-    private readonly ai: Antigravity,
+    ai: Antigravity,
     private readonly publish: (snapshot: MonitorSnapshot) => void,
-    private readonly notify: (alert: AlertEvent) => void,
+    notify: (alert: AlertEvent) => void,
   ) {
-    this.engine = new AlertEngine(store.current.trends)
+    this.researchQueue = new ResearchQueue(store, ai, notify, (error) => {
+      if (error) this.error = error
+      this.emit()
+    })
+    this.scheduler = new RefreshScheduler(
+      () => this.poll(),
+      () => store.current.paused ? null : store.current.settings.pollSeconds * 1000,
+      () => this.emit(),
+    )
   }
 
   snapshot(): MonitorSnapshot {
-    return { ...this.store.current, quotes: { ...this.quotes }, refreshing: Boolean(this.activeRefresh), lastUpdatedAt: this.lastUpdatedAt, error: this.error }
+    return { ...this.store.current, quotes: { ...this.quotes }, refreshing: this.scheduler.refreshing, lastUpdatedAt: this.lastUpdatedAt, error: this.error }
   }
 
   start() {
@@ -36,8 +42,8 @@ export class MonitorService {
   }
 
   stop() {
-    this.stopped = true
-    clearTimeout(this.timer)
+    this.scheduler.stop()
+    this.researchQueue.stop()
   }
 
   addStock(input: string) {
@@ -47,8 +53,7 @@ export class MonitorService {
     if (stocks.length >= 200) throw new Error('自选股最多支持 200 只。')
     this.store.update({ stocks: [...stocks, { symbol, rules: {} }] })
     this.emit()
-    if (this.activeRefresh) this.refreshQueued = true
-    else void this.refresh()
+    this.scheduler.requestFreshData()
   }
 
   removeStock(symbol: string) {
@@ -56,7 +61,6 @@ export class MonitorService {
     const remainingTrends = { ...trends }
     delete remainingTrends[symbol]
     this.store.update({ stocks: stocks.filter((stock) => stock.symbol !== symbol), trends: remainingTrends })
-    this.engine.remove(symbol)
     delete this.quotes[symbol]
     if (!this.store.current.stocks.length) this.error = null
     this.emit()
@@ -74,40 +78,19 @@ export class MonitorService {
     const cookieChanged = settings.manualCookie !== this.store.current.settings.manualCookie
     this.store.update({ settings })
     this.emit()
-    if (cookieChanged && !this.store.current.paused) {
-      if (this.activeRefresh) this.refreshQueued = true
-      else void this.refresh()
-    } else if (!this.activeRefresh) {
-      this.schedule()
-    }
+    if (cookieChanged && !this.store.current.paused) this.scheduler.requestFreshData()
+    else this.scheduler.schedule()
   }
 
   setPaused(paused: boolean) {
     this.store.update({ paused })
-    clearTimeout(this.timer)
     this.emit()
-    if (!paused) {
-      if (this.activeRefresh) this.refreshQueued = true
-      else void this.refresh()
-    }
+    if (paused) this.scheduler.schedule()
+    else this.scheduler.requestFreshData()
   }
 
-  refresh(): Promise<void> {
-    if (this.activeRefresh) return this.activeRefresh
-    if (this.stopped) return Promise.resolve()
-    clearTimeout(this.timer)
-    this.activeRefresh = this.poll().finally(() => {
-      this.activeRefresh = undefined
-      this.emit()
-      if (this.refreshQueued) {
-        this.refreshQueued = false
-        void this.refresh()
-      } else {
-        this.schedule()
-      }
-    })
-    this.emit()
-    return this.activeRefresh
+  refresh() {
+    return this.scheduler.refresh()
   }
 
   research(symbol: string, simulated: boolean) {
@@ -115,98 +98,44 @@ export class MonitorService {
     const quote = this.quotes[symbol]
     if (simulated) {
       const rules = { ...this.store.current.settings.rules, ...stock.rules }
-      const time = Date.now()
-      const baseline = quote?.lastClose ?? 100
-      const threshold = rules.dailyThreshold
-      const current = baseline * (1 + threshold / 100)
-      const sample: StockQuote = {
-        symbol, name: quote?.name ?? symbol, current, lastClose: baseline, percent: threshold,
-        change: current - baseline, timestamp: time, region: quote?.region ?? '', marketStatus: '模拟',
-        open: baseline, high: Math.max(current, baseline), low: Math.min(current, baseline),
-        volume: null, amount: null, turnoverRate: null, amplitude: Math.abs(threshold),
-      }
-      const signal = new AlertEngine().evaluate(sample, rules, time)
-      if (!signal) throw new Error('模拟行情未达到配置阈值。')
-      return this.record(sample, signal, true)
+      return this.record(simulateAlert(symbol, quote, rules))
     }
     if (!quote) throw new Error('这只股票还没有可用行情，请刷新后再试。')
-    return this.record(quote, {
+    return this.record(createAlert(quote, {
       kind: 'manual', changePercent: quote.percent, threshold: null, referencePrice: quote.lastClose,
       trend: this.store.current.trends[symbol] ?? null,
-    }, false)
+    }, false))
   }
 
   retryResearch(id: string) {
-    const existing = this.store.current.alerts.find((item) => item.id === id)
-    if (!existing) throw new Error('找不到对应的异动记录。')
-    if (existing.report.status === 'pending') return
-    const updated: AlertEvent = { ...existing, report: { status: 'pending' } }
-    this.store.update({ alerts: this.store.current.alerts.map((item) => item.id === id ? updated : item) })
-    this.emit()
-    this.startResearch(updated, false)
+    this.researchQueue.retry(id)
   }
 
   private async poll() {
     const { stocks, settings } = this.store.current
     if (!stocks.length) return
     try {
-      const incoming = await this.market.quotes(stocks.map((stock) => stock.symbol), settings.manualCookie)
-      if (this.stopped) return
-      const { stocks: currentStocks, paused, settings: currentSettings, alerts, trends } = this.store.current
-      const fresh = new Map(incoming.map((quote) => [quote.symbol, quote]))
-      const created: AlertEvent[] = []
-      const missing: string[] = []
+      const requested = stocks.map((stock) => stock.symbol)
+      const incoming = await this.market.quotes(requested, settings.manualCookie)
+      if (this.scheduler.isStopped) return
       const now = Date.now()
-      for (const stock of currentStocks) {
-        const quote = fresh.get(stock.symbol)
-        if (!quote) {
-          if (stocks.some((requested) => requested.symbol === stock.symbol)) missing.push(stock.symbol)
-          continue
-        }
-        if (this.quotes[stock.symbol]?.timestamp > quote.timestamp) continue
-        this.quotes[stock.symbol] = quote
-        if (paused) continue
-        const signal = this.engine.evaluate(quote, { ...currentSettings.rules, ...stock.rules }, now)
-        if (signal) created.push(this.createAlert(quote, signal, false))
-      }
-      const nextTrends = this.engine.snapshot()
-      if (created.length || Object.keys(nextTrends).some((symbol) => nextTrends[symbol] !== trends[symbol])) {
-        this.store.update({ trends: nextTrends, alerts: [...created, ...alerts] })
-      }
+      const { quotes, trends, changed, signals, missing } = evaluateQuoteBatch(requested, incoming, this.snapshot(), now)
+      this.quotes = quotes
+      const created = signals.map(({ quote, signal }) => createAlert(quote, signal, false))
+      if (changed) this.store.update({ trends, alerts: [...created, ...this.store.current.alerts] })
       if (incoming.length) this.lastUpdatedAt = now
       this.error = missing.length ? `雪球未返回有效行情：${missing.join('、')}。请核对代码或稍后刷新。` : null
-      for (const alert of created) this.startResearch(alert)
+      for (const alert of created) this.researchQueue.start(alert)
     } catch (error) {
-      this.engine = new AlertEngine(this.store.current.trends)
       this.error = `行情更新失败。${messageOf(error)}`
     }
   }
 
-  private createAlert(quote: StockQuote, signal: AlertSignal, simulated: boolean): AlertEvent {
-    return { ...signal, id: randomUUID(), createdAt: Date.now(), quote, simulated, report: { status: 'pending' } }
-  }
-
-  private record(quote: StockQuote, signal: AlertSignal, simulated: boolean) {
-    const alert = this.createAlert(quote, signal, simulated)
+  private record(alert: AlertEvent) {
     this.store.update({ alerts: [alert, ...this.store.current.alerts] })
     this.emit()
-    this.startResearch(alert)
+    this.researchQueue.start(alert)
     return alert.id
-  }
-
-  private startResearch(alert: AlertEvent, sendNotification = true) {
-    const { settings } = this.store.current
-    if (sendNotification && settings.notifications && alert.kind !== 'manual') this.notify(alert)
-    this.researchQueue = this.researchQueue.then(async () => {
-      if (this.stopped) return
-      const report = await this.ai.research(alert, settings.ai).catch((error: unknown) => ({ status: 'failed' as const, error: messageOf(error) }))
-      if (this.stopped) return
-      this.store.update({ alerts: this.store.current.alerts.map((item) => item.id === alert.id ? { ...item, report } : item) })
-      this.emit()
-    }).catch((error: unknown) => {
-      this.error = `调研结果保存失败。${messageOf(error)}`
-      this.emit()
-    })
   }
 
   private requireStock(symbol: string) {
@@ -215,13 +144,7 @@ export class MonitorService {
     return stock
   }
 
-  private schedule() {
-    clearTimeout(this.timer)
-    if (this.stopped || this.store.current.paused) return
-    this.timer = setTimeout(() => void this.refresh(), this.store.current.settings.pollSeconds * 1000)
-  }
-
   private emit() {
-    if (!this.stopped) this.publish(this.snapshot())
+    if (!this.scheduler.isStopped) this.publish(this.snapshot())
   }
 }

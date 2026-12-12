@@ -26,10 +26,6 @@ export class AlertEngine {
     return { ...this.states }
   }
 
-  remove(symbol: string) {
-    delete this.states[symbol]
-  }
-
   evaluate(quote: StockQuote, rules: AlertRules, now = Date.now()): AlertSignal | null {
     const day = tradingDay(quote)
     const previous = this.states[quote.symbol]
