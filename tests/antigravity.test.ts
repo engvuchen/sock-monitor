@@ -45,7 +45,7 @@ describe('Antigravity', () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ conversationId: 'test-conversation' }))
       .mockResolvedValueOnce(Response.json({ conversation: { status: 'RUNNING', summary: '正在核查' } }))
-    const ai = new Antigravity('unused.py', '.', fetcher)
+    const ai = new Antigravity('.', fetcher)
     const result = await ai.research(alert, { ...settings, address: 'http://127.0.0.1:9300' })
     expect(result).toEqual({ status: 'submitted', conversationId: 'test-conversation', conversationStatus: 'RUNNING', markdown: '正在核查' })
     const [url, init] = fetcher.mock.calls[0]
@@ -60,14 +60,14 @@ describe('Antigravity', () => {
   it('缺少 Token 时给出配置提示且不发起请求', async () => {
     vi.stubEnv('ANTIGRAVITY_CSRF_TOKEN', '')
     const fetcher = vi.fn<typeof fetch>()
-    const ai = new Antigravity('unused.py', '.', fetcher)
+    const ai = new Antigravity('.', fetcher)
     await expect(ai.test({ ...settings, address: 'localhost:9200' })).resolves.toMatchObject({ ok: false, message: expect.stringContaining('ANTIGRAVITY_CSRF_TOKEN') })
     expect(fetcher).not.toHaveBeenCalled()
   })
 
   it('使用手动 Token，HTTP 403 给出中文提示', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 403 }))
-    const ai = new Antigravity('unused.py', '.', fetcher)
+    const ai = new Antigravity('.', fetcher)
     await expect(ai.test({ ...settings, address: 'localhost:9200', csrfToken: 'test-local' })).resolves.toMatchObject({ ok: false, message: expect.stringContaining('请确认 CSRF Token') })
     expect(fetcher.mock.calls[0][1]?.headers).toMatchObject({ 'x-antigravity-csrf-token': 'test-local' })
   })
@@ -76,7 +76,7 @@ describe('Antigravity', () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ conversation: { id: 'conv-state' } }))
       .mockResolvedValueOnce(Response.json({ id: 'conv-state', state: { runState: 'RUN_STATE_RUNNING', summary: '算力板块共振下探' } }))
-    const ai = new Antigravity('unused.py', '.', fetcher)
+    const ai = new Antigravity('.', fetcher)
     const result = await ai.research(alert, { ...settings, address: '127.0.0.1:9200', csrfToken: 'test-token', model: '', projectId: '' })
     expect(result).toEqual({ status: 'submitted', conversationId: 'conv-state', conversationStatus: 'RUN_STATE_RUNNING', markdown: '算力板块共振下探' })
     const body = JSON.parse(fetcher.mock.calls[0][1]?.body as string) as Record<string, unknown>
@@ -86,7 +86,7 @@ describe('Antigravity', () => {
 
   it('查询失败后仍保留已创建会话的 ID', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ id: 'test-conversation' })).mockRejectedValueOnce(new Error('connection closed'))
-    const ai = new Antigravity('unused.py', '.', fetcher)
+    const ai = new Antigravity('.', fetcher)
     await expect(ai.research(alert, { ...settings, address: 'localhost:9200', csrfToken: 'test-token' })).resolves.toMatchObject({
       status: 'submitted', conversationId: 'test-conversation', error: expect.stringContaining('会话已创建'),
     })

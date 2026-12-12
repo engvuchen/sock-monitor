@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   manualCookie: '',
   rules: { dailyThreshold: -2, stepDown: 2, drawdown: null, cooldownMinutes: 5 },
   ai: {
-    mode: 'sdk_cli', backend: 'cli', pythonCommand: 'python', cliCommand: 'agy',
+    mode: 'sdk_cli', cliCommand: 'agy',
     cliArgs: ['--mode', 'auto', '--model', 'gemini-4-hydrogen-low', '--print', '{prompt}'],
     address: '', csrfToken: '', model: '', projectId: '', getConversation: true,
     timeoutSeconds: 120, systemInstruction: '',
@@ -31,10 +31,7 @@ export function validateRules(rules: Partial<AlertRules>) {
 
 export function validateAi(settings: AiSettings) {
   numberInRange(settings.timeoutSeconds, 5, 900, 'AI 超时（秒）')
-  if (settings.mode === 'sdk_cli' && settings.backend === 'python_sdk' && !settings.pythonCommand.trim()) {
-    throw new Error('请填写 Python 可执行文件的名称或完整路径。')
-  }
-  if (settings.mode === 'sdk_cli' && settings.backend === 'cli') {
+  if (settings.mode === 'sdk_cli') {
     if (!settings.cliCommand.trim()) throw new Error('请填写 agy 可执行文件的名称或完整路径。')
     if (!Array.isArray(settings.cliArgs) || settings.cliArgs.some((arg) => typeof arg !== 'string')) {
       throw new Error('CLI 参数须为 JSON 字符串数组。')

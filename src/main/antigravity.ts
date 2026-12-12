@@ -62,7 +62,6 @@ interface Conversation {
 
 export class Antigravity {
   constructor(
-    private readonly script: string,
     private readonly workDirectory: string,
     private readonly request: typeof fetch = fetch,
   ) {}
@@ -74,10 +73,6 @@ export class Antigravity {
         const id = await this.createConversation(settings, 'Sock Monitor 连接测试', '请用一句话回复连接正常。')
         return { ok: true, message: `已连接本地语言服务，测试会话 ID 为 ${id}。` }
       }
-      if (settings.backend === 'python_sdk') {
-        await this.python(settings, '--check', '')
-        return { ok: true, message: 'Python 与 Antigravity SDK 环境检测通过。实际调研使用所配置模型的认证。' }
-      }
       await this.cli(settings, '这是连接测试。请只回复“连接正常”。')
       return { ok: true, message: 'agy 已执行测试请求并返回回复。' }
     } catch (error) {
@@ -88,7 +83,7 @@ export class Antigravity {
   async research(alert: AlertEvent, settings: AiSettings): Promise<AiReport> {
     const prompt = buildResearchPrompt(alert)
     if (settings.mode === 'sdk_cli') {
-      const markdown = await (settings.backend === 'python_sdk' ? this.python(settings, '--query', prompt) : this.cli(settings, prompt))
+      const markdown = await this.cli(settings, prompt)
       return { status: 'completed', markdown }
     }
     const conversationId = await this.createConversation(settings, `${alert.quote.symbol} ${ALERT_LABELS[alert.kind]}`, prompt)
@@ -109,10 +104,6 @@ export class Antigravity {
     }
   }
 
-  private python(settings: AiSettings, action: '--check' | '--query', prompt: string) {
-    return this.run(settings.pythonCommand.trim(), ['-X', 'utf8', this.script, action, '--timeout', String(settings.timeoutSeconds)], prompt, settings, this.system(settings))
-  }
-
   private cli(settings: AiSettings, prompt: string) {
     const input = `${this.system(settings)}\n\n${prompt}`
     const inline = settings.cliArgs.some((arg) => arg.includes('{prompt}'))
@@ -129,17 +120,17 @@ export class Antigravity {
     return [SYSTEM, settings.systemInstruction.trim()].filter(Boolean).join('\n')
   }
 
-  private run(command: string, args: string[], input: string, settings: AiSettings, instruction = '') {
-    const env: NodeJS.ProcessEnv = { ...process.env, PYTHONIOENCODING: 'utf-8', SOCK_MONITOR_SYSTEM_INSTRUCTION: instruction }
+  private run(command: string, args: string[], input: string, settings: AiSettings) {
+    const env: NodeJS.ProcessEnv = { ...process.env }
     delete env.ANTIGRAVITY_CSRF_TOKEN
     delete env.ANTIGRAVITY_LS_ADDRESS
     return new Promise<string>((resolve, reject) => {
       const child = execFile(command, args, {
         cwd: this.workDirectory, env, windowsHide: true, encoding: 'utf8',
-        timeout: settings.timeoutSeconds * 1000 + (instruction ? 3000 : 0), maxBuffer: 2 * 1024 * 1024,
+        timeout: settings.timeoutSeconds * 1000, maxBuffer: 2 * 1024 * 1024,
       }, (error, stdout, stderr) => {
         if (error) {
-          if (error.code === 'ENOENT') reject(new Error(`找不到 ${command}。请安装${instruction ? ' Python' : ' Antigravity CLI'}，并填写可执行文件完整路径或检查 PATH。`))
+          if (error.code === 'ENOENT') reject(new Error(`找不到 ${command}。请安装 Antigravity CLI，并填写可执行文件完整路径或检查 PATH。`))
           else if (error.killed) reject(new Error(`AI 执行超时，请检查服务或调高超时。${stderr.trim().slice(0, 600)}`))
           else reject(new Error(`AI 执行失败。${stderr.trim().slice(0, 1200) || `退出状态 ${error.code ?? error.signal ?? '未知'}。`}`))
         } else if (!stdout.trim()) {

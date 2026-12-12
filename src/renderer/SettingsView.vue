@@ -44,7 +44,7 @@ function reset() {
 
 function currentAi(): AiSettings {
   const next = { ...ai, timeoutSeconds: Number(timeoutSeconds.value), cliArgs: savedArgs }
-  if (next.mode === 'sdk_cli' && next.backend === 'cli') {
+  if (next.mode === 'sdk_cli') {
     let parsed: unknown
     try {
       parsed = JSON.parse(args.value)
@@ -142,7 +142,7 @@ async function test() {
       <div class="form-grid">
         <t-form-item label="连接模式" for="ai-mode">
           <t-select id="ai-mode" v-model="ai.mode">
-            <t-option value="sdk_cli" label="SDK / CLI · 获取调研报告" />
+            <t-option value="sdk_cli" label="agy CLI · 获取调研报告" />
             <t-option value="conversation_api" label="会话 API · 创建调研会话" />
           </t-select>
         </t-form-item>
@@ -154,23 +154,12 @@ async function test() {
         </t-form-item>
 
         <template v-if="ai.mode === 'sdk_cli'">
-          <t-form-item label="执行后端" for="ai-backend">
-            <t-select id="ai-backend" v-model="ai.backend">
-              <t-option value="cli" label="agy CLI（默认）" />
-              <t-option value="python_sdk" label="Python SDK" />
-            </t-select>
+          <t-form-item label="agy 可执行文件" for="cli-command" help="先在终端运行 agy 完成登录。" required-mark>
+            <t-input id="cli-command" v-model="ai.cliCommand" />
           </t-form-item>
-          <t-form-item v-if="ai.backend === 'python_sdk'" label="Python 可执行文件" for="python-command" help="请为所选解释器安装 google-antigravity。" required-mark>
-            <t-input id="python-command" v-model="ai.pythonCommand" />
+          <t-form-item class="form-wide" label="CLI 参数模板" for="cli-args" help="用 JSON 字符串数组逐项填写参数。{prompt} 会替换为调研内容，省略时通过 stdin 传入。">
+            <t-textarea id="cli-args" v-model="args" :autosize="{ minRows: 2, maxRows: 6 }" />
           </t-form-item>
-          <template v-else>
-            <t-form-item label="agy 可执行文件" for="cli-command" help="先在终端运行 agy 完成登录。" required-mark>
-              <t-input id="cli-command" v-model="ai.cliCommand" />
-            </t-form-item>
-            <t-form-item class="form-wide" label="CLI 参数模板" for="cli-args" help="用 JSON 字符串数组逐项填写参数。{prompt} 会替换为调研内容，省略时通过 stdin 传入。">
-              <t-textarea id="cli-args" v-model="args" :autosize="{ minRows: 2, maxRows: 6 }" />
-            </t-form-item>
-          </template>
         </template>
 
         <template v-else>

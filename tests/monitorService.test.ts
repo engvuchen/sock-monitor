@@ -20,7 +20,7 @@ function setup() {
   const store = new Store(join(directory, 'data.json'))
   store.update({ stocks: [{ symbol: 'AAPL', rules: {} }] })
   const market = new XueqiuClient()
-  const ai = new Antigravity('', '')
+  const ai = new Antigravity('')
   const quotes = vi.spyOn(market, 'quotes').mockResolvedValue([quote])
   const research = vi.spyOn(ai, 'research').mockResolvedValue({ status: 'completed' })
   const notify = vi.fn()

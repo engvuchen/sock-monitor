@@ -68,8 +68,6 @@ export interface AiReport {
 
 export interface AiSettings {
   mode: 'sdk_cli' | 'conversation_api'
-  backend: 'python_sdk' | 'cli'
-  pythonCommand: string
   cliCommand: string
   cliArgs: string[]
   address: string

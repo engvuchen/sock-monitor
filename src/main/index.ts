@@ -155,7 +155,7 @@ if (!app.requestSingleInstanceLock()) {
     const researchDirectory = join(userData, 'research')
     mkdirSync(researchDirectory, { recursive: true })
     const store = new Store(join(userData, 'monitor.json'))
-    const ai = new Antigravity(join(resources, 'scripts', 'antigravity_query.py'), researchDirectory)
+    const ai = new Antigravity(researchDirectory)
     const monitor = new MonitorService(store, new XueqiuClient(), ai, (snapshot) => {
       if (window && !window.webContents.isDestroyed()) window.webContents.send('monitor:snapshot-push', snapshot)
       setTrayMenu(monitor, snapshot.paused)

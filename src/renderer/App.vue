@@ -46,7 +46,7 @@ const themeLabel = computed(() => darkTheme.value ? '切换到亮色主题' : '�
 const aiMode = computed(() => {
   const ai = snapshot.value?.settings.ai
   if (!ai) return ''
-  return ai.mode === 'conversation_api' ? '会话 API' : ai.backend === 'python_sdk' ? 'Python SDK' : 'agy CLI'
+  return ai.mode === 'conversation_api' ? '会话 API' : 'agy CLI'
 })
 
 watchEffect(() => {
