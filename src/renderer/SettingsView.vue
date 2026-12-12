@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
 import { ActivityIcon, CheckCircleIcon, LinkIcon, NotificationIcon, PlayCircleIcon } from 'tdesign-icons-vue-next'
+import { Form as TForm, FormItem as TFormItem } from 'tdesign-vue-next/es/form'
+import { InputNumber as TInputNumber } from 'tdesign-vue-next/es/input-number'
 import { MessagePlugin } from 'tdesign-vue-next/es/message'
+import { Option as TOption, Select as TSelect } from 'tdesign-vue-next/es/select'
+import { Switch as TSwitch } from 'tdesign-vue-next/es/switch'
+import { Textarea as TTextarea } from 'tdesign-vue-next/es/textarea'
 import { validateAi, validateSettings } from '../shared/settings'
 import type { AiSettings, AppSettings, ConnectionResult } from '../shared/types'
 import { errorText } from './format'

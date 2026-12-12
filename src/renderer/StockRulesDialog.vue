@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { Dialog as TDialog } from 'tdesign-vue-next/es/dialog'
+import { Form as TForm } from 'tdesign-vue-next/es/form'
 import { Popconfirm as TPopconfirm } from 'tdesign-vue-next/es/popconfirm'
 import { Space as TSpace } from 'tdesign-vue-next/es/space'
 import { validateRules } from '../shared/settings'

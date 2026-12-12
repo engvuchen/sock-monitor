@@ -13,5 +13,14 @@ export default defineConfig({
       },
     },
   ],
-  build: { outDir: 'dist/renderer' },
+  build: {
+    outDir: 'dist/renderer',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (/\/node_modules\/(?:vue|@vue|lodash-es)\//.test(id)) return 'vendor'
+        },
+      },
+    },
+  },
 })

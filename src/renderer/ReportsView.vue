@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MarkdownIt from 'markdown-it'
 import { ActivityIcon, CopyIcon, LightbulbIcon, PlayCircleIcon, RefreshIcon } from 'tdesign-icons-vue-next'
+import { Descriptions as TDescriptions, DescriptionsItem as TDescriptionsItem } from 'tdesign-vue-next/es/descriptions'
 import { MessagePlugin } from 'tdesign-vue-next/es/message'
 import { RadioGroup as TRadioGroup } from 'tdesign-vue-next/es/radio'
 import { Space as TSpace } from 'tdesign-vue-next/es/space'

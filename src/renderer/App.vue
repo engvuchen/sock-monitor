@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, shallowRef, watchEffect } from 'vue'
 import { ActivityIcon, ChartLineIcon, MoonIcon, PauseIcon, PlayIcon, RefreshIcon, SettingIcon, SunnyIcon } from 'tdesign-icons-vue-next'
 import { Space as TSpace } from 'tdesign-vue-next/es/space'
 import { Tooltip as TTooltip } from 'tdesign-vue-next/es/tooltip'
 import type { MonitorSnapshot } from '../shared/types'
 import { errorText, isLiveAlert } from './format'
-import ReportsView from './ReportsView.vue'
-import SettingsView from './SettingsView.vue'
 import WatchlistView from './WatchlistView.vue'
+
+const ReportsView = defineAsyncComponent(() => import('./ReportsView.vue'))
+const SettingsView = defineAsyncComponent(() => import('./SettingsView.vue'))
 
 const pages = {
   stocks: { label: '自选股监控', icon: ChartLineIcon },

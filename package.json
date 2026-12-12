@@ -36,10 +36,17 @@
     "appId": "com.sockmonitor.app",
     "productName": "Sock Monitor",
     "directories": { "output": "release" },
-    "files": ["dist/**/*", "package.json"],
+    "compression": "maximum",
+    "electronLanguages": ["zh-CN", "zh-TW", "en-US"],
+    "files": [
+      "dist/renderer/**/*",
+      "dist/electron/{main,preload}.cjs",
+      "package.json",
+      "!node_modules/**/!(LICENSE*|LICENCE*|NOTICE*|COPYING*)"
+    ],
     "extraResources": [
       { "from": "scripts/antigravity_query.py", "to": "scripts/antigravity_query.py" },
-      { "from": "assets", "to": "assets" }
+      { "from": "assets/icon.png", "to": "assets/icon.png" }
     ],
     "win": {
       "icon": "assets/icon.ico",

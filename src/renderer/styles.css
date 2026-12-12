@@ -35,6 +35,7 @@
 }
 [theme-mode="dark"] .t-button--theme-primary.t-button--variant-base { color: #082821; }
 * { box-sizing: border-box; }
+html, .timeline-list { scrollbar-gutter: stable; }
 body { margin: 0; font: var(--td-font-body-medium); color: var(--td-text-color-primary); background: var(--td-bg-color-page); }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 24px; line-height: 1.35; font-weight: 600; }

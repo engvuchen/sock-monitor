@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { InputNumberValue, SelectValue } from 'tdesign-vue-next'
+import { FormItem as TFormItem } from 'tdesign-vue-next/es/form'
+import { InputNumber as TInputNumber } from 'tdesign-vue-next/es/input-number'
+import { Option as TOption, Select as TSelect } from 'tdesign-vue-next/es/select'
 import type { AlertRules } from '../shared/types'
 
 const { defaults } = defineProps<{ defaults?: AlertRules }>()

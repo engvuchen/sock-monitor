@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, ref, shallowRef } from 'vue'
 import { ActivityIcon, AddIcon, ChartLineIcon, SearchIcon, TrendingDownIcon, TrendingUpIcon } from 'tdesign-icons-vue-next'
-import type { PrimaryTableCol } from 'tdesign-vue-next'
+import type { BaseTableCol } from 'tdesign-vue-next'
 import { MessagePlugin } from 'tdesign-vue-next/es/message'
 import { Space as TSpace } from 'tdesign-vue-next/es/space'
+import TTable from 'tdesign-vue-next/es/table/base-table'
+import 'tdesign-vue-next/es/table/style/index.css'
 import { Tooltip as TTooltip } from 'tdesign-vue-next/es/tooltip'
 import type { MonitorSnapshot, StockConfig, StockQuote, TrendState } from '../shared/types'
 import { displayChange, displayNumber, displayPercent, displayTime, isLiveAlert, marketOf, moveClass, moveTheme } from './format'
-import StockRulesDialog from './StockRulesDialog.vue'
+
+const StockRulesDialog = defineAsyncComponent(() => import('./StockRulesDialog.vue'))
 
 const { snapshot, run } = defineProps<{
   snapshot: MonitorSnapshot
@@ -53,7 +56,7 @@ const rows = computed<WatchlistRow[]>(() => snapshot.stocks.flatMap((stock) => {
   }]
 }))
 
-const columns: PrimaryTableCol[] = [
+const columns: BaseTableCol[] = [
   { colKey: 'stock', title: '股票', minWidth: 125 },
   { colKey: 'price', title: '现价 / 昨收', minWidth: 98 },
   { colKey: 'change', title: '涨跌幅', minWidth: 95 },
