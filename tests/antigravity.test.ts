@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Antigravity, buildResearchPrompt } from '../src/main/antigravity'
+import { DEFAULT_SETTINGS } from '../src/shared/settings'
+import type { AlertEvent } from '../src/shared/types'
+
+const settings = { ...DEFAULT_SETTINGS.ai, mode: 'conversation_api' as const, model: 'test-model', projectId: 'test-project' }
+const timestamp = Date.parse('2026-12-04T02:30:00Z')
+const alert: AlertEvent = {
+  id: 'test', kind: 'step_down', changePercent: -2, threshold: -2, referencePrice: 98,
+  createdAt: timestamp, report: { status: 'pending' }, simulated: false,
+  trend: { tradingDay: '2026-12-04', high: 100, low: 96, anchor: 96.04, lastAlertAt: timestamp, lastQuoteAt: timestamp, dailyTriggered: true, drawdownTriggered: false },
+  quote: { timestamp, name: '工业富联', symbol: 'SH601138', current: 96.04, lastClose: 100, percent: -3.96, change: -3.96, open: 100, low: 96, high: 100, volume: 1000, amount: 97000, turnoverRate: 1, amplitude: 4, marketStatus: '交易中', region: 'CN' },
+}
+
+afterEach(() => vi.unstubAllEnvs())
+
+describe('Antigravity', () => {
+  it('报告 Prompt 包含市场快照、锚点和趋势上下文', () => {
+    const prompt = buildResearchPrompt({ ...alert, simulated: true })
+    for (const text of ['SH601138', '2026-12-04T02:30:00.000Z', '持续下探', '参考价 98', '锚点 96.04', '模拟异动', '来源链接']) expect(prompt).toContain(text)
+  })
+
+  it('环境变量作为默认值，显式设置覆盖，并最多查询一次会话', async () => {
+    vi.stubEnv('ANTIGRAVITY_LS_ADDRESS', '127.0.0.1:9200')
+    vi.stubEnv('ANTIGRAVITY_CSRF_TOKEN', 'test-env-token')
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ conversationId: 'test-conversation' }))
+      .mockResolvedValueOnce(Response.json({ conversation: { status: 'RUNNING', summary: '正在核查' } }))
+    const ai = new Antigravity('unused.py', '.', fetcher)
+    const result = await ai.research(alert, { ...settings, address: 'http://127.0.0.1:9300' })
+    expect(result).toEqual({ status: 'submitted', conversationId: 'test-conversation', conversationStatus: 'RUNNING', markdown: '正在核查' })
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('http://127.0.0.1:9300/product.v1.ConversationService/CreateConversation')
+    expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', 'x-antigravity-csrf-token': 'test-env-token' } })
+    expect(JSON.parse(init?.body as string)).toEqual({ title: 'SH601138 持续下探', projectId: 'test-project', model: 'test-model', tags: ['stock-monitor'], prompt: [{ text: expect.stringContaining('工业富联') }] })
+    expect(fetcher.mock.calls[1][0]).toBe('http://127.0.0.1:9300/product.v1.ConversationService/GetConversation')
+    expect(JSON.parse(fetcher.mock.calls[1][1]?.body as string)).toEqual({ conversationId: 'test-conversation' })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it('缺少 Token 时给出配置提示且不发起请求', async () => {
+    vi.stubEnv('ANTIGRAVITY_CSRF_TOKEN', '')
+    const fetcher = vi.fn<typeof fetch>()
+    const ai = new Antigravity('unused.py', '.', fetcher)
+    await expect(ai.test({ ...settings, address: 'localhost:9200' })).resolves.toMatchObject({ ok: false, message: expect.stringContaining('ANTIGRAVITY_CSRF_TOKEN') })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('使用手动 Token，HTTP 403 给出中文提示', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 403 }))
+    const ai = new Antigravity('unused.py', '.', fetcher)
+    await expect(ai.test({ ...settings, address: 'localhost:9200', csrfToken: 'test-local' })).resolves.toMatchObject({ ok: false, message: expect.stringContaining('请确认 CSRF Token') })
+    expect(fetcher.mock.calls[0][1]?.headers).toMatchObject({ 'x-antigravity-csrf-token': 'test-local' })
+  })
+
+  it('支持标准 state.runState / state.summary 响应并在未填模型时省略 model 字段', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ conversation: { id: 'conv-state' } }))
+      .mockResolvedValueOnce(Response.json({ id: 'conv-state', state: { runState: 'RUN_STATE_RUNNING', summary: '算力板块共振下探' } }))
+    const ai = new Antigravity('unused.py', '.', fetcher)
+    const result = await ai.research(alert, { ...settings, address: '127.0.0.1:9200', csrfToken: 'test-token', model: '', projectId: '' })
+    expect(result).toEqual({ status: 'submitted', conversationId: 'conv-state', conversationStatus: 'RUN_STATE_RUNNING', markdown: '算力板块共振下探' })
+    const body = JSON.parse(fetcher.mock.calls[0][1]?.body as string) as Record<string, unknown>
+    expect(body).not.toHaveProperty('model')
+    expect(body).not.toHaveProperty('projectId')
+  })
+
+  it('查询失败后仍保留已创建会话的 ID', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ id: 'test-conversation' })).mockRejectedValueOnce(new Error('connection closed'))
+    const ai = new Antigravity('unused.py', '.', fetcher)
+    await expect(ai.research(alert, { ...settings, address: 'localhost:9200', csrfToken: 'test-token' })).resolves.toMatchObject({
+      status: 'submitted', conversationId: 'test-conversation', error: expect.stringContaining('会话已创建'),
+    })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+})

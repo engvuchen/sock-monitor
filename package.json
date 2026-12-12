@@ -1,0 +1,54 @@
+{
+  "name": "sock-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "雪球股票异动监控与 Antigravity 调研客户端",
+  "author": "Sock Monitor",
+  "type": "module",
+  "main": "dist/electron/main.cjs",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "start": "electron .",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build && esbuild src/main/index.ts src/preload/index.ts --bundle --platform=node --target=node22 --format=cjs --external:electron --entry-names=[dir] --out-extension:.js=.cjs --outdir=dist/electron",
+    "package:win": "npm run build && electron-builder --win --x64"
+  },
+  "dependencies": {
+    "markdown-it": "14.1.0",
+    "tdesign-icons-vue-next": "^0.4.12",
+    "tdesign-vue-next": "^1.21.0",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.1.2",
+    "@types/node": "22.19.1",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3",
+    "vite": "^6.3.5",
+    "vitest": "3.1.3",
+    "vue-tsc": "^3.4.0"
+  },
+  "build": {
+    "appId": "com.sockmonitor.app",
+    "productName": "Sock Monitor",
+    "directories": { "output": "release" },
+    "files": ["dist/**/*", "package.json"],
+    "extraResources": [
+      { "from": "scripts/antigravity_query.py", "to": "scripts/antigravity_query.py" },
+      { "from": "assets", "to": "assets" }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": { "artifactName": "sock-monitor-${version}-setup-${arch}.${ext}" },
+    "portable": { "artifactName": "sock-monitor-${version}-portable-${arch}.${ext}" }
+  }
+}

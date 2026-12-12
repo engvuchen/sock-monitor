@@ -1,0 +1,131 @@
+export interface AlertRules {
+  dailyThreshold: number
+  stepDown: number
+  drawdown: number | null
+  cooldownMinutes: number
+}
+
+export interface StockConfig {
+  symbol: string
+  rules: Partial<AlertRules>
+}
+
+export interface StockQuote {
+  symbol: string
+  name: string
+  current: number
+  percent: number
+  change: number
+  open: number | null
+  lastClose: number
+  high: number | null
+  low: number | null
+  volume: number | null
+  amount: number | null
+  turnoverRate: number | null
+  amplitude: number | null
+  timestamp: number
+  marketStatus: string
+  region: string
+}
+
+export interface TrendState {
+  tradingDay: string
+  high: number
+  low: number
+  anchor: number | null
+  lastAlertAt: number | null
+  lastQuoteAt: number
+  dailyTriggered: boolean
+  drawdownTriggered: boolean
+}
+
+export type AlertKind = 'daily_threshold' | 'step_down' | 'drawdown' | 'manual'
+
+export interface AlertSignal {
+  kind: AlertKind
+  changePercent: number
+  threshold: number | null
+  referencePrice: number | null
+  trend: TrendState | null
+}
+
+export interface AlertEvent extends AlertSignal {
+  id: string
+  createdAt: number
+  quote: StockQuote
+  simulated: boolean
+  report: AiReport
+}
+
+export interface AiReport {
+  status: 'pending' | 'completed' | 'submitted' | 'failed'
+  markdown?: string
+  error?: string
+  conversationId?: string
+  conversationStatus?: string
+}
+
+export interface AiSettings {
+  mode: 'sdk_cli' | 'conversation_api'
+  backend: 'python_sdk' | 'cli'
+  pythonCommand: string
+  cliCommand: string
+  cliArgs: string[]
+  address: string
+  csrfToken: string
+  model: string
+  projectId: string
+  getConversation: boolean
+  timeoutSeconds: number
+  systemInstruction: string
+}
+
+export interface AppSettings {
+  pollSeconds: number
+  closeToTray: boolean
+  notifications: boolean
+  manualCookie: string
+  rules: AlertRules
+  ai: AiSettings
+}
+
+export interface MonitorSnapshot {
+  stocks: StockConfig[]
+  quotes: Record<string, StockQuote>
+  trends: Record<string, TrendState>
+  alerts: AlertEvent[]
+  settings: AppSettings
+  paused: boolean
+  refreshing: boolean
+  lastUpdatedAt: number | null
+  error: string | null
+}
+
+export interface ConnectionResult {
+  ok: boolean
+  message: string
+}
+
+export interface StockMonitorApi {
+  snapshot(): Promise<MonitorSnapshot>
+  addStock(symbol: string): Promise<void>
+  removeStock(symbol: string): Promise<void>
+  updateRules(symbol: string, rules: Partial<AlertRules>): Promise<void>
+  saveSettings(settings: AppSettings): Promise<void>
+  setPaused(paused: boolean): Promise<void>
+  refresh(): Promise<void>
+  research(symbol: string, simulated: boolean): Promise<string>
+  retryResearch(id: string): Promise<void>
+  testConnection(settings: AiSettings): Promise<ConnectionResult>
+  openSource(url: string): Promise<void>
+  onSnapshot(listener: (snapshot: MonitorSnapshot) => void): () => void
+  onOpenAlert(listener: (id: string) => void): () => void
+}
+
+export const ALERT_LABELS: Record<AlertKind, string> = {
+  daily_threshold: '昨收涨跌阈值',
+  step_down: '持续下探',
+  drawdown: '日内高点回落',
+  manual: '手动调研',
+}

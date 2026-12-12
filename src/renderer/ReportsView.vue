@@ -1,0 +1,195 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import MarkdownIt from 'markdown-it'
+import { ActivityIcon, CopyIcon, LightbulbIcon, PlayCircleIcon, RefreshIcon } from 'tdesign-icons-vue-next'
+import { MessagePlugin } from 'tdesign-vue-next/es/message'
+import { RadioGroup as TRadioGroup } from 'tdesign-vue-next/es/radio'
+import { Space as TSpace } from 'tdesign-vue-next/es/space'
+import { ALERT_LABELS, type AiReport, type AlertEvent } from '../shared/types'
+import { displayNumber, displayPercent, displayTime, errorText, isLiveAlert, moveClass } from './format'
+
+const { alerts } = defineProps<{ alerts: AlertEvent[] }>()
+const selected = defineModel<string>('selected')
+const emit = defineEmits<{ viewAlert: [id: string] }>()
+const filters = [
+  { value: 'all', label: '全部' },
+  { value: 'live', label: '实盘异动' },
+  { value: 'research', label: '手动与模拟' },
+]
+const filter = ref('all')
+const filteredAlerts = computed(() => filter.value === 'all'
+  ? alerts
+  : alerts.filter((item) => isLiveAlert(item) === (filter.value === 'live')))
+const alert = computed(() => filteredAlerts.value.find((item) => item.id === selected.value) ?? filteredAlerts.value[0])
+const linkError = ref('')
+const wideScreen = window.matchMedia('(min-width: 1280px)')
+const detailColumns = ref(wideScreen.matches ? 4 : 2)
+
+function resizeDetails(event: MediaQueryListEvent) {
+  detailColumns.value = event.matches ? 4 : 2
+}
+
+onMounted(() => wideScreen.addEventListener('change', resizeDetails))
+onUnmounted(() => wideScreen.removeEventListener('change', resizeDetails))
+
+const markdown = new MarkdownIt({ html: false, linkify: true }).disable('image')
+const reportMarkdown = computed(() => alert.value?.report.markdown)
+const rendered = computed(() => reportMarkdown.value ? markdown.render(reportMarkdown.value) : '')
+const statuses = {
+  pending: { text: '调研进行中', theme: 'primary' },
+  completed: { text: '已生成报告', theme: 'success' },
+  submitted: { text: '会话已创建', theme: 'primary' },
+  failed: { text: '调研失败', theme: 'danger' },
+} as const satisfies Record<AiReport['status'], { text: string; theme: string }>
+
+const details = computed(() => {
+  if (!alert.value) return []
+  const { quote, trend, referencePrice, changePercent, threshold } = alert.value
+  return [
+    { label: '触发参考价', value: displayNumber(referencePrice) },
+    { label: '触发变化', value: displayPercent(changePercent), tone: moveClass(changePercent) },
+    { label: '触发阈值', value: threshold === null ? '—' : displayPercent(threshold) },
+    { label: '触发后锚点', value: displayNumber(trend?.anchor) },
+    { label: '日内最高 / 最低', value: `${displayNumber(trend?.high ?? quote.high)} / ${displayNumber(trend?.low ?? quote.low)}` },
+    { label: '成交量 / 成交额', value: `${displayNumber(quote.volume)} / ${displayNumber(quote.amount)}` },
+  ]
+})
+
+watch(() => alert.value?.id, (id) => {
+  linkError.value = ''
+  if (id) emit('viewAlert', id)
+}, { immediate: true })
+
+async function retryAlert() {
+  if (!alert.value || alert.value.report.status === 'pending') return
+  try {
+    await window.stockMonitor.retryResearch(alert.value.id)
+    MessagePlugin.info('已重新发起调研')
+  } catch (error) {
+    MessagePlugin.error(errorText(error))
+  }
+}
+
+async function copyReport() {
+  if (!reportMarkdown.value) return
+  try {
+    await navigator.clipboard.writeText(reportMarkdown.value)
+    MessagePlugin.success('已复制调研报告')
+  } catch (error) {
+    MessagePlugin.error(`复制报告失败：${errorText(error)}`)
+  }
+}
+
+async function followLink(event: MouseEvent) {
+  const link = event.target instanceof Element ? event.target.closest('a') : null
+  if (!link) return
+  event.preventDefault()
+  const id = alert.value?.id
+  linkError.value = ''
+  try {
+    await window.stockMonitor.openSource(link.href)
+  } catch (error) {
+    if (alert.value?.id === id) linkError.value = errorText(error)
+  }
+}
+</script>
+
+<template>
+  <section class="page-heading">
+    <div><h1>异动与 AI 调研</h1><p>回看预警触发时的行情、趋势和调研结果。</p></div>
+  </section>
+
+  <div class="report-layout">
+    <t-card class="timeline-card" header-bordered>
+      <template #title><h2>异动时间线</h2></template>
+      <template #actions><span class="muted">{{ filteredAlerts.length }} 条</span></template>
+      <div class="timeline-filters">
+        <t-radio-group v-model="filter" :options="filters" theme="button" variant="default-filled" size="small" aria-label="筛选异动时间线" />
+      </div>
+      <div v-if="filteredAlerts.length" class="timeline-list">
+        <button
+          v-for="item in filteredAlerts" :key="item.id" class="timeline-item" type="button"
+          :aria-pressed="alert?.id === item.id" @click="selected = item.id"
+        >
+          <span class="timeline-icon">
+            <PlayCircleIcon v-if="item.simulated" /><LightbulbIcon v-else-if="item.kind === 'manual'" /><ActivityIcon v-else />
+          </span>
+          <span class="timeline-info">
+            <strong>{{ item.quote.name }}</strong>
+            <small>{{ item.simulated ? '模拟 · ' : '' }}{{ ALERT_LABELS[item.kind] }}</small>
+            <time>{{ displayTime(item.createdAt) }}</time>
+          </span>
+          <span class="timeline-state">
+            <strong class="number" :class="moveClass(item.changePercent)">{{ displayPercent(item.changePercent) }}</strong>
+            <t-tag size="small" variant="light" :theme="statuses[item.report.status].theme">{{ statuses[item.report.status].text }}</t-tag>
+          </span>
+        </button>
+      </div>
+      <t-empty v-else class="panel-empty" :description="filter === 'all' ? '暂无异动记录' : '当前筛选下暂无记录'" />
+    </t-card>
+
+    <t-card v-if="alert" class="report-card" header-bordered>
+      <template #header>
+        <div class="card-heading report-heading">
+          <div class="report-identity">
+            <h2>{{ alert.quote.name }}</h2>
+            <p class="muted">{{ alert.quote.symbol }} · {{ displayTime(alert.quote.timestamp) }} · {{ ALERT_LABELS[alert.kind] }}</p>
+            <div class="report-badges">
+              <t-tag v-if="alert.simulated" variant="outline" size="small">模拟</t-tag>
+              <t-tag :theme="statuses[alert.report.status].theme" variant="light" size="small">{{ statuses[alert.report.status].text }}</t-tag>
+            </div>
+          </div>
+          <dl class="report-metrics">
+            <div><dt>触发时现价</dt><dd class="number" :class="moveClass(alert.quote.percent)">{{ displayNumber(alert.quote.current) }}</dd></div>
+            <div><dt>较昨收涨跌幅</dt><dd class="number" :class="moveClass(alert.quote.percent)">{{ displayPercent(alert.quote.percent) }}</dd></div>
+          </dl>
+        </div>
+      </template>
+
+      <t-descriptions class="quote-details" :column="detailColumns" size="small" item-layout="vertical" :colon="false" bordered>
+        <t-descriptions-item v-for="item in details" :key="item.label" :label="item.label">
+          <span class="number" :class="item.tone">{{ item.value }}</span>
+        </t-descriptions-item>
+      </t-descriptions>
+      <t-alert
+        v-if="alert.kind === 'step_down'" class="trend-note" theme="info"
+        :message="`较上一次续跌锚点下探 ${Math.abs(alert.changePercent).toFixed(2)}%，本次触发价成为下一次监测的锚点。`"
+      />
+
+      <section class="report-body">
+        <div class="report-body-heading">
+          <h3><LightbulbIcon />调研报告</h3>
+          <t-space size="small">
+            <t-button
+              size="small"
+              :theme="alert.report.status === 'failed' ? 'primary' : 'default'"
+              :variant="alert.report.status === 'failed' ? 'base' : 'outline'"
+              :loading="alert.report.status === 'pending'"
+              @click="retryAlert"
+            >
+              <template #icon><RefreshIcon /></template>重新调研
+            </t-button>
+            <t-button size="small" variant="outline" :disabled="!reportMarkdown" @click="copyReport">
+              <template #icon><CopyIcon /></template>复制报告
+            </t-button>
+          </t-space>
+        </div>
+        <div v-if="alert.report.status === 'pending'" class="report-pending" role="status">
+          <t-loading loading size="small" />
+          <span>正在等待 Antigravity 返回结果…</span>
+        </div>
+        <div v-if="alert.report.conversationId" class="conversation">
+          <p>会话 ID <code>{{ alert.report.conversationId }}</code></p>
+          <p v-if="alert.report.conversationStatus">状态 {{ alert.report.conversationStatus }}</p>
+          <p v-if="!rendered" class="muted">请在 Antigravity 中打开会话查看后续结果。</p>
+        </div>
+        <t-alert v-if="alert.report.error" class="form-notice" theme="error" :message="alert.report.error" />
+        <t-alert v-if="linkError" class="form-notice" theme="error" :message="linkError" />
+        <div v-if="rendered" class="markdown" @click="followLink" @auxclick.middle="followLink" v-html="rendered" />
+      </section>
+    </t-card>
+    <t-card v-else>
+      <t-empty class="panel-empty" title="暂无调研报告" :description="filter === 'all' ? '触发预警后，行情快照和调研报告会显示在这里。' : '切换筛选可查看其他调研记录。'" />
+    </t-card>
+  </div>
+</template>
