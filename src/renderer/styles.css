@@ -100,21 +100,24 @@ code { font-family: 'Cascadia Mono', Consolas, monospace; }
   overflow: hidden;
   margin-bottom: 20px;
   padding: 22px 30px;
-  background: linear-gradient(108deg, #0d2045, #143567 67%, #1a478d);
+  background: linear-gradient(108deg, #fff, #f5f9ff 67%, #e6f0ff);
+  box-shadow: inset 0 0 0 1px var(--td-component-stroke);
   border-radius: 16px;
-  color: white;
+}
+[theme-mode="dark"] .overview {
+  background: linear-gradient(108deg, var(--td-bg-color-container), #18263b 67%, #20334e);
 }
 .overview-title { display: flex; align-items: center; gap: 16px; }
 .overview-title h1 { font-size: 18px; }
-.overview-title span { color: #b4c9ec; font-size: 12px; }
+.overview-title span { color: var(--td-text-color-secondary); font-size: 12px; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); width: 76%; margin: 22px 0 0; }
-.stats > div + div { padding-left: 20%; border-left: 1px solid #ffffff26; }
-.stats dt { display: flex; align-items: center; gap: 7px; color: #d1dff8; font-size: 13px; }
+.stats > div + div { padding-left: 20%; border-left: 1px solid var(--td-component-stroke); }
+.stats dt { display: flex; align-items: center; gap: 7px; color: var(--td-text-color-secondary); font-size: 13px; }
 .stats dd { margin: 5px 0 0; font: 600 32px/1.1 var(--numeric-font); font-variant-numeric: tabular-nums; }
-.stats .up, .stats .up svg { color: #ff8c8c; }
-.stats .down, .stats .down svg { color: #53e0ae; }
-.stats .accent svg { color: #76d5ff; }
-.stats .alert svg { color: #ffd18a; }
+.stats .up, .stats .up svg { color: var(--td-error-color); }
+.stats .down, .stats .down svg { color: var(--td-success-color); }
+.stats .accent svg { color: var(--td-brand-color); }
+.stats .alert svg { color: var(--td-warning-color); }
 .overview-chart {
   position: absolute;
   z-index: -1;
@@ -122,9 +125,10 @@ code { font-family: 'Cascadia Mono', Consolas, monospace; }
   bottom: 0;
   width: 27%;
   height: 100%;
-  color: #7fc6ff;
+  color: light-dark(#4382df70, #86baff);
   mask-image: linear-gradient(to right, transparent, black 45%);
 }
+[theme-mode="dark"] .overview-chart { opacity: .35; }
 .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .card-heading p { margin-top: 3px; font-size: 12px; }
 .watchlist-tools { display: flex; align-items: center; gap: 16px; padding: 20px 22px; }
