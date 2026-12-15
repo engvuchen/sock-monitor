@@ -40,6 +40,14 @@
 }
 [theme-mode="dark"] .t-button--theme-primary.t-button--variant-base { color: #0b1a33; }
 * { box-sizing: border-box; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--td-text-color-secondary) 45%, transparent) padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--td-text-color-secondary); }
+::-webkit-scrollbar-corner { background: transparent; }
 html, .timeline-list { scrollbar-gutter: stable; }
 body { margin: 0; font: var(--td-font-body-medium); color: var(--td-text-color-primary); background: var(--td-bg-color-page); }
 h1, h2, h3, p { margin: 0; }

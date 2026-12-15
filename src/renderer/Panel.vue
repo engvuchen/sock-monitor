@@ -108,7 +108,7 @@ body { background: transparent; padding: 8px; }
 .summary { height: 36px; justify-content: space-around; background: var(--td-bg-color-page); }
 .summary b { margin-left: 4px; }
 .mini .issue { display: block; height: 26px; text-align: left; color: var(--td-error-color); padding-inline: 16px; }
-.mini .quotes { flex: 1; overflow-y: auto; scrollbar-width: thin; }
+.mini .quotes { flex: 1; overflow-y: auto; }
 .mini section button { width: 100%; padding: 0 16px; }
 .quotes button { height: 48px; font-size: 14px; }
 .identity, .events strong { flex: 1; min-width: 0; text-align: left; }
