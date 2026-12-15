@@ -1,6 +1,6 @@
 import type { AlertEvent, AlertRules, AppSettings, MonitorSnapshot, StockQuote } from '../shared/types'
 import { validateRules, validateSettings } from '../shared/settings'
-import { createAlert, simulateAlert } from './alertEvents'
+import { createAlert } from './alertEvents'
 import { Antigravity, messageOf } from './antigravity'
 import { evaluateQuoteBatch } from './quoteBatch'
 import { RefreshScheduler } from './refreshScheduler'
@@ -103,18 +103,18 @@ export class MonitorService {
     return this.scheduler.refresh()
   }
 
-  research(symbol: string, simulated: boolean) {
-    const stock = this.requireStock(symbol)
+  research(symbol: string) {
+    this.requireStock(symbol)
     const quote = this.quotes[symbol]
-    if (simulated) {
-      const rules = { ...this.store.current.settings.rules, ...stock.rules }
-      return this.record(simulateAlert(symbol, quote, rules))
-    }
     if (!quote) throw new Error('这只股票还没有可用行情，请刷新后再试。')
-    return this.record(createAlert(quote, {
+    const alert = createAlert(quote, {
       kind: 'manual', changePercent: quote.percent, threshold: null, referencePrice: quote.lastClose,
       trend: this.store.current.trends[symbol] ?? null,
-    }, false))
+    })
+    this.store.update({ alerts: [alert, ...this.store.current.alerts] })
+    this.emit()
+    this.researchQueue.start(alert)
+    return alert.id
   }
 
   markRead(id: string) {
@@ -148,7 +148,7 @@ export class MonitorService {
       const { quotes, trends, changed, signals, missing, received } = evaluateQuoteBatch(requested, incoming, this.snapshot(), now)
       this.quotes = quotes
       this.missingQuotes = missing
-      const created = signals.map(({ quote, signal }) => ({ ...createAlert(quote, signal, false), unread: true }))
+      const created = signals.map(({ quote, signal }) => ({ ...createAlert(quote, signal), unread: true }))
       if (changed) this.store.update({ trends, alerts: [...created, ...this.store.current.alerts] })
       if (received) this.lastUpdatedAt = now
       this.error = null
@@ -158,17 +158,8 @@ export class MonitorService {
     }
   }
 
-  private record(alert: AlertEvent) {
-    this.store.update({ alerts: [alert, ...this.store.current.alerts] })
-    this.emit()
-    this.researchQueue.start(alert)
-    return alert.id
-  }
-
   private requireStock(symbol: string) {
-    const stock = this.store.current.stocks.find((item) => item.symbol === symbol)
-    if (!stock) throw new Error('这只股票已不在自选股中。')
-    return stock
+    if (!this.store.current.stocks.some((item) => item.symbol === symbol)) throw new Error('这只股票已不在自选股中。')
   }
 
   private emit() {

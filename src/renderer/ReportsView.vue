@@ -15,12 +15,14 @@ const emit = defineEmits<{ viewAlert: [id: string] }>()
 const filters = [
   { value: 'all', label: '全部' },
   { value: 'live', label: '实盘异动' },
-  { value: 'research', label: '手动与模拟' },
+  { value: 'manual', label: '手动调研' },
 ]
 const filter = ref('all')
-const filteredAlerts = computed(() => filter.value === 'all'
-  ? alerts
-  : alerts.filter((item) => isLiveAlert(item) === (filter.value === 'live')))
+const filteredAlerts = computed(() => {
+  if (filter.value === 'live') return alerts.filter(isLiveAlert)
+  if (filter.value === 'manual') return alerts.filter((item) => item.kind === 'manual')
+  return alerts
+})
 const alert = computed(() => filteredAlerts.value.find((item) => item.id === selected.value) ?? filteredAlerts.value[0])
 const linkError = ref('')
 const wideScreen = window.matchMedia('(min-width: 1280px)')

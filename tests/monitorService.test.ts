@@ -152,39 +152,28 @@ test('趋势写入失败后，同一行情仍能再次触发告警', async ({ mo
   expect(service.snapshot().error).toBeNull()
 })
 
-test('仅启用昨收上涨阈值时模拟上涨预警', ({ monitor }) => {
-  const { service, store } = monitor
-  service.updateRules('AAPL', { dailyDropThreshold: null, dailyRiseThreshold: 3 })
-  const id = service.research('AAPL', true)
-  expect(store.current.alerts).toMatchObject([{
-    id, simulated: true, kind: 'daily_threshold', threshold: 3, changePercent: 3, quote: { current: 103, percent: 3 },
-  }])
-})
-
-test('关闭昨收涨跌阈值后模拟调研提示启用阈值且不生成预警', ({ monitor }) => {
-  const { service, store } = monitor
-  service.updateRules('AAPL', { dailyDropThreshold: null, dailyRiseThreshold: null })
-  expect(() => service.research('AAPL', true)).toThrow('请先启用昨收下跌或上涨阈值后再模拟。')
+test('没有可用行情时无法手动调研，也不生成记录', ({ monitor }) => {
+  const { service, store, research } = monitor
+  expect(() => service.research('AAPL')).toThrow('这只股票还没有可用行情，请刷新后再试。')
   expect(store.current.alerts).toEqual([])
+  expect(research).not.toHaveBeenCalled()
 })
 
-test('模拟和手动调研串行执行，失败可重试，进行中不重复提交或通知', async ({ monitor }) => {
+test('实盘预警和手动调研串行执行，失败可重试，进行中不重复提交或通知', async ({ monitor }) => {
   const { service, research, notify, store } = monitor
-  service.setPaused(true)
-  await service.refresh()
   let rejectFirst!: (error: Error) => void
   research.mockReturnValueOnce(new Promise<AiReport>((_, reject) => { rejectFirst = reject }))
-  const id = service.research('AAPL', true)
-  service.research('AAPL', false)
+  await service.refresh()
+  const [{ id }] = store.current.alerts
+  service.research('AAPL')
   service.retryResearch(id)
   await vi.advanceTimersByTimeAsync(0)
   expect(research).toHaveBeenCalledTimes(1)
-  expect(store.current.trends).toEqual({})
   rejectFirst(new Error('离线'))
   await vi.advanceTimersByTimeAsync(0)
   expect(store.current.alerts).toMatchObject([
     { kind: 'manual', report: { status: 'completed' } },
-    { id, simulated: true, report: { status: 'failed', error: '离线' } },
+    { id, kind: 'daily_threshold', report: { status: 'failed', error: '离线' } },
   ])
   service.retryResearch(id)
   expect(store.current.alerts[1].report.status).toBe('pending')
@@ -196,10 +185,12 @@ test('模拟和手动调研串行执行，失败可重试，进行中不重复�
 
 test('停止时不再保存进行中的调研，也不启动排队任务', async ({ monitor }) => {
   const { service, research, store, publish } = monitor
+  service.setPaused(true)
+  await service.refresh()
   let finish!: (report: AiReport) => void
   research.mockReturnValueOnce(new Promise<AiReport>((resolve) => { finish = resolve }))
-  service.research('AAPL', true)
-  service.research('AAPL', true)
+  service.research('AAPL')
+  service.research('AAPL')
   await vi.advanceTimersByTimeAsync(0)
   service.stop()
   publish.mockClear()
@@ -212,8 +203,10 @@ test('停止时不再保存进行中的调研，也不启动排队任务', async
 
 test('调研结果写入失败时显示错误，后续任务仍能完成', async ({ monitor }) => {
   const { service, store } = monitor
-  service.research('AAPL', true)
-  const second = service.research('AAPL', true)
+  service.setPaused(true)
+  await service.refresh()
+  service.research('AAPL')
+  const second = service.research('AAPL')
   vi.spyOn(store, 'update').mockImplementationOnce(() => { throw new Error('磁盘已满') })
   await vi.advanceTimersByTimeAsync(0)
   expect(service.snapshot().error).toBe('调研结果保存失败。磁盘已满')
@@ -222,15 +215,16 @@ test('调研结果写入失败时显示错误，后续任务仍能完成', async
   expect(service.snapshot().error).toBe('调研结果保存失败。磁盘已满')
 })
 
-test('已读状态在调研完成后保留，手动和模拟调研不计入托盘', async ({ monitor }) => {
+test('已读状态在调研完成后保留，手动调研和旧版模拟记录不计入托盘', async ({ monitor }) => {
   const { service, research, directory } = monitor
   let finish!: (report: AiReport) => void
   research.mockReturnValueOnce(new Promise<AiReport>((resolve) => { finish = resolve }))
   await service.refresh()
   const [alert] = service.snapshot().alerts
-  service.research('AAPL', true)
-  service.research('AAPL', false)
-  const { panel, tooltip, badge } = trayModel(service.snapshot())
+  service.research('AAPL')
+  const snapshot = service.snapshot()
+  const legacy = { ...alert, id: 'legacy', simulated: true }
+  const { panel, tooltip, badge } = trayModel({ ...snapshot, alerts: [legacy, ...snapshot.alerts] })
   expect(panel.alerts.map((item) => item.id)).toEqual([alert.id])
   expect(tooltip).toContain('今日异动 1 次 · 未读 1 条')
   expect(badge.text).toBe('1')

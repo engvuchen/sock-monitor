@@ -62,7 +62,7 @@ export interface AlertEvent extends AlertSignal {
   createdAt: number
   quote: StockQuote
   unread?: boolean
-  simulated: boolean
+  simulated?: boolean // 仅旧版模拟记录使用
   report: AiReport
 }
 
@@ -140,7 +140,7 @@ export interface StockMonitorApi {
   saveSettings(settings: AppSettings): Promise<void>
   setPaused(paused: boolean): Promise<void>
   refresh(): Promise<void>
-  research(symbol: string, simulated: boolean): Promise<string>
+  research(symbol: string): Promise<string>
   retryResearch(id: string): Promise<void>
   testConnection(settings: AiSettings): Promise<ConnectionResult>
   openSource(url: string): Promise<void>

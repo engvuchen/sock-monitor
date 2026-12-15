@@ -7,7 +7,7 @@ const settings = { ...DEFAULT_SETTINGS.ai, mode: 'conversation_api' as const, mo
 const timestamp = Date.parse('2026-12-04T02:30:00Z')
 const alert: AlertEvent = {
   id: 'test', kind: 'step_down', changePercent: -2, threshold: -2, referencePrice: 98,
-  createdAt: timestamp, report: { status: 'pending' }, simulated: false,
+  createdAt: timestamp, report: { status: 'pending' },
   trend: { tradingDay: '2026-12-04', high: 100, low: 96, anchor: 96.04, lastAlertAt: timestamp, lastQuoteAt: timestamp, riseAnchor: 100, dailyDropTriggered: true, dailyRiseTriggered: false, reboundTriggered: false, drawdownTriggered: false },
   quote: { timestamp, name: '工业富联', symbol: 'SH601138', current: 96.04, lastClose: 100, percent: -3.96, change: -3.96, open: 100, low: 96, high: 100, volume: 1000, amount: 97000, turnoverRate: 1, amplitude: 4, marketStatus: '交易中', region: 'CN' },
 }
@@ -20,7 +20,7 @@ describe('Antigravity', () => {
     for (const text of ['SH601138', '2026-12-04T02:30:00.000Z', '持续下探', '参考价 98', '锚点 96.04', '较昨收 -3.96%', '相对参考价变化 -2.00%', '来源链接', '以行情时间为截止点', '无法联网']) expect(prompt).toContain(text)
   })
 
-  it('模拟异动只解释测试数据，不要求检索实际公告', () => {
+  it('旧版模拟记录重新调研时只解释测试数据，不要求检索实际公告', () => {
     const prompt = buildResearchPrompt({ ...alert, simulated: true })
     expect(prompt).toContain('【模拟异动】')
     expect(prompt).toContain('仅用测试数据')

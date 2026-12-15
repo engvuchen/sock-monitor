@@ -66,7 +66,7 @@ const columns: BaseTableCol[] = [
   { colKey: 'change', title: '涨跌幅', minWidth: 95 },
   { colKey: 'range', title: '日高 / 日低', minWidth: 98 },
   { colKey: 'trend', title: '涨跌锚点', minWidth: 145 },
-  { colKey: 'actions', title: '操作', width: 153 },
+  { colKey: 'actions', title: '操作', width: 112 },
 ]
 
 async function addStock() {
@@ -84,10 +84,10 @@ async function addStock() {
   }
 }
 
-function research(stockSymbol: string, simulated: boolean) {
+function research(stockSymbol: string) {
   return run(async () => {
-    const id = await api.research(stockSymbol, simulated)
-    MessagePlugin.info(simulated ? '已提交模拟调研' : '已提交调研')
+    const id = await api.research(stockSymbol)
+    MessagePlugin.info('已提交调研')
     emit('openAlert', id)
   })
 }
@@ -172,10 +172,7 @@ function research(stockSymbol: string, simulated: boolean) {
             <t-button size="small" variant="text" @click="editing = row.stock">规则</t-button>
           </t-tooltip>
           <t-tooltip :content="row.quote ? '使用当前行情发起调研' : '等待行情后可发起调研'">
-            <span class="action-trigger"><t-button size="small" variant="text" :disabled="!row.quote" @click="research(row.symbol, false)">调研</t-button></span>
-          </t-tooltip>
-          <t-tooltip content="模拟触发昨收阈值并发起调研">
-            <t-button size="small" variant="text" @click="research(row.symbol, true)">模拟</t-button>
+            <span class="action-trigger"><t-button size="small" variant="text" :disabled="!row.quote" @click="research(row.symbol)">调研</t-button></span>
           </t-tooltip>
         </t-space>
       </template>

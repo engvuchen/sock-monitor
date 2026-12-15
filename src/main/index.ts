@@ -74,7 +74,7 @@ function openWindow(target?: Navigation) {
 function notify(alert: AlertEvent) {
   if (!Notification.isSupported()) return
   const notification = new Notification({
-    title: `${alert.simulated ? '模拟 · ' : ''}${alert.quote.name} · ${ALERT_LABELS[alert.kind]}`,
+    title: `${alert.quote.name} · ${ALERT_LABELS[alert.kind]}`,
     body: `${alert.quote.symbol}  ${alert.changePercent.toFixed(2)}%\n点击查看异动与 AI 调研`, icon,
   })
   notifications.add(notification)
@@ -108,7 +108,7 @@ function registerIpc(monitor: MonitorService, ai: Antigravity) {
   handle('settings', (settings: AppSettings) => monitor.saveSettings(settings))
   handle('pause', (paused: boolean) => monitor.setPaused(paused))
   handle('refresh', () => monitor.refresh())
-  handle('research', (symbol: string, simulated: boolean) => monitor.research(symbol, simulated))
+  handle('research', (symbol: string) => monitor.research(symbol))
   handle('retry', (id: string) => monitor.retryResearch(id))
   handle('test', (settings: AiSettings) => ai.test(settings))
   handle('read', (id: string) => monitor.markRead(id))
