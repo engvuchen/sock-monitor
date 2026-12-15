@@ -243,6 +243,7 @@ code { font-family: 'Cascadia Mono', Consolas, monospace; }
 .markdown blockquote { margin-inline: 0; padding: 8px 12px; border-left: 3px solid var(--td-brand-color); color: var(--td-text-color-secondary); }
 .markdown blockquote > * + * { margin-top: 8px; }
 
+.workspace-content:has(.settings-layout) { padding-bottom: 0; }
 .settings-layout { display: grid; gap: 14px; }
 .settings-layout .t-form__item { scroll-margin-block: 88px; }
 .settings-card-title { display: flex; align-items: center; gap: 8px; }
@@ -262,13 +263,12 @@ code { font-family: 'Cascadia Mono', Consolas, monospace; }
 .settings-save {
   justify-content: flex-end;
   position: sticky;
-  bottom: 12px;
+  bottom: 0;
   z-index: 2;
-  padding: 14px 20px;
-  border: 1px solid var(--td-component-stroke);
-  border-radius: 12px;
+  margin-inline: calc(-1 * var(--workspace-inset));
+  padding: 10px var(--workspace-inset);
+  border-top: 1px solid var(--td-component-stroke);
   background: var(--td-bg-color-container);
-  box-shadow: 0 4px 20px #081e3010;
 }
 @media (max-width: 1100px) {
   .topbar { padding-inline: 16px; gap: 20px; }
