@@ -54,13 +54,13 @@ async function run(action: Promise<void>) {
     </section>
     <section class="events" :class="{ first: data.alertsFirst && data.alerts.length }">
       <button class="headline" @click="api.open({ page: 'alerts' })">
-        <ActivityIcon size="16px" />最新异动 <small v-if="data.unread" class="up">{{ data.unread }} 未读</small>
+        <ActivityIcon size="16px" />今日异动 <small v-if="data.unread" class="up">全部未读 {{ data.unread }}</small>
       </button>
       <button v-for="alert in data.alerts" :key="alert.id" @click="api.open({ page: 'alerts', id: alert.id })">
         <time class="number muted">{{ alert.time }}</time><strong>{{ alert.name }}</strong>
         <small :class="alert.unread ? 'up' : 'muted'">{{ ALERT_LABELS[alert.kind] }}</small>
       </button>
-      <small v-if="!data.alerts.length" class="empty muted">暂无实盘异动</small>
+      <small v-if="!data.alerts.length" class="empty muted">今日暂无实盘异动</small>
     </section>
     <footer>
       <time class="number muted">{{ data.updated }}</time>

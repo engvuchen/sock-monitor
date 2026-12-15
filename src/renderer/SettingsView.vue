@@ -152,7 +152,7 @@ async function test() {
       <template #title><h2 class="settings-card-title"><ActivityIcon />默认预警规则</h2></template>
       <template #subtitle><span class="settings-card-subtitle">自选股未单独设置的规则会继承这里的值。</span></template>
       <RulesFormFields :model-value="draft.rules" @update:model-value="Object.assign(draft.rules, $event)" />
-      <p class="rules-hint muted">昨收阈值填写负数监控下跌，填写正数监控上涨。续跌步长和回落幅度填写正数。</p>
+      <p class="rules-hint muted">各项幅度均填写正数，可独立关闭。每只股票的所有预警共用冷却时间。</p>
     </t-card>
 
     <t-card header-bordered>

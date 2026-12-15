@@ -8,7 +8,7 @@ const timestamp = Date.parse('2026-12-04T02:30:00Z')
 const alert: AlertEvent = {
   id: 'test', kind: 'step_down', changePercent: -2, threshold: -2, referencePrice: 98,
   createdAt: timestamp, report: { status: 'pending' }, simulated: false,
-  trend: { tradingDay: '2026-12-04', high: 100, low: 96, anchor: 96.04, lastAlertAt: timestamp, lastQuoteAt: timestamp, dailyTriggered: true, drawdownTriggered: false },
+  trend: { tradingDay: '2026-12-04', high: 100, low: 96, anchor: 96.04, lastAlertAt: timestamp, lastQuoteAt: timestamp, riseAnchor: 100, dailyDropTriggered: true, dailyRiseTriggered: false, reboundTriggered: false, drawdownTriggered: false },
   quote: { timestamp, name: '工业富联', symbol: 'SH601138', current: 96.04, lastClose: 100, percent: -3.96, change: -3.96, open: 100, low: 96, high: 100, volume: 1000, amount: 97000, turnoverRate: 1, amplitude: 4, marketStatus: '交易中', region: 'CN' },
 }
 
@@ -36,6 +36,8 @@ describe('Antigravity', () => {
 
   it('昨收涨跌和日内回撤使用各自的比较基准', () => {
     expect(buildResearchPrompt({ ...alert, kind: 'daily_threshold' })).toContain('以昨收为基准')
+    expect(buildResearchPrompt({ ...alert, kind: 'rebound' })).toContain('核查新增利好消息')
+    expect(buildResearchPrompt({ ...alert, kind: 'step_up' })).toContain('续涨锚点')
     expect(buildResearchPrompt({ ...alert, kind: 'drawdown' })).toContain('以日内高点为参考价')
   })
 

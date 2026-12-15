@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   trayAlertsFirst: true,
   notifications: true,
   manualCookie: '',
-  rules: { dailyThreshold: -2, stepDown: 2, drawdown: null, cooldownMinutes: 5 },
+  rules: { dailyDropThreshold: 2, dailyRiseThreshold: 2, stepDown: 2, stepUp: 2, drawdown: null, rebound: 2, cooldownMinutes: 5 },
   ai: {
     mode: 'sdk_cli', cliCommand: 'agy',
     cliArgs: ['--mode', 'auto', '--model', 'gemini-4-hydrogen-low', '--print', '{prompt}'],
@@ -27,13 +27,24 @@ export function numberInRange(value: number, min: number, max: number, label: st
   }
 }
 
+export const RULE_FIELDS = [
+  { key: 'dailyDropThreshold', label: '昨收下跌阈值（%）', min: 0.01, max: 100 },
+  { key: 'dailyRiseThreshold', label: '昨收上涨阈值（%）', min: 0.01, max: 100 },
+  { key: 'stepDown', label: '续跌步长（%）', min: 0.01, max: 99.99 },
+  { key: 'stepUp', label: '续涨步长（%）', min: 0.01, max: 99.99 },
+  { key: 'drawdown', label: '日内高点回落（%）', min: 0.01, max: 99.99 },
+  { key: 'rebound', label: '日内低点反弹（%）', min: 0.01, max: 100 },
+] as const
+export const COOLDOWN = { label: '冷却时间（分钟）', min: 0, max: 1440 } as const
+
 export function validateRules(rules: Partial<AlertRules>) {
-  if (rules.dailyThreshold !== undefined) {
-    numberInRange(Math.abs(rules.dailyThreshold), 0.01, 100, '昨收阈值绝对值（%）')
+  for (const { key, min, max, label } of RULE_FIELDS) {
+    const value = rules[key]
+    if (value != null) numberInRange(value, min, max, label)
   }
-  if (rules.stepDown !== undefined) numberInRange(rules.stepDown, 0.01, 99.99, '续跌步长（%）')
-  if (rules.drawdown != null) numberInRange(rules.drawdown, 0.01, 99.99, '高点回落（%）')
-  if (rules.cooldownMinutes !== undefined) numberInRange(rules.cooldownMinutes, 0, 1440, '冷却时间（分钟）')
+  if (rules.cooldownMinutes !== undefined) {
+    numberInRange(rules.cooldownMinutes, COOLDOWN.min, COOLDOWN.max, COOLDOWN.label)
+  }
 }
 
 export function validateAi(settings: AiSettings) {

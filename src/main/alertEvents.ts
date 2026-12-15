@@ -9,7 +9,8 @@ export function createAlert(quote: StockQuote, signal: AlertSignal, simulated: b
 export function simulateAlert(symbol: string, quote: StockQuote | undefined, rules: AlertRules) {
   const time = Date.now()
   const baseline = quote?.lastClose ?? 100
-  const threshold = rules.dailyThreshold
+  const threshold = rules.dailyDropThreshold === null ? rules.dailyRiseThreshold : -rules.dailyDropThreshold
+  if (threshold === null) throw new Error('请先启用昨收下跌或上涨阈值后再模拟。')
   const current = baseline * (1 + threshold / 100)
   const sample: StockQuote = {
     symbol, name: quote?.name ?? symbol, current, lastClose: baseline, percent: threshold,

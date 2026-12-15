@@ -44,7 +44,7 @@ function save() {
     :visible="true" :header="`${name && name !== stock.symbol ? `${name} (${stock.symbol})` : stock.symbol} · 预警规则`" :footer="false" width="560px"
     :close-on-overlay-click="false" @close="!busy && emit('close')"
   >
-    <p class="rules-hint muted">留空的数值规则继承系统默认值。</p>
+    <p class="rules-hint muted">选择“继承默认”沿用系统规则，冷却时间留空时也继承默认值。</p>
     <t-form label-align="top" :disabled="busy" @submit="save">
       <RulesFormFields v-model="rules" :defaults="defaults" />
       <t-alert v-if="error" class="form-notice" theme="error" :message="error" />

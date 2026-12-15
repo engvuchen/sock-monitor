@@ -15,7 +15,7 @@ export function trayModel(snapshot: MonitorSnapshot, now = new Date()) {
   const live = snapshot.alerts.filter(isLiveAlert)
   const unread = live.filter((item) => item.unread).length
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  const today = live.filter((item) => item.createdAt >= midnight).length
+  const today = live.filter((item) => item.createdAt >= midnight)
   const missing = new Set(snapshot.missingQuotes)
   const rows = stocks.map(({ symbol }) => {
     const failed = missing.has(symbol)
@@ -26,7 +26,7 @@ export function trayModel(snapshot: MonitorSnapshot, now = new Date()) {
   if (index > 0) rows.unshift(...rows.splice(index, 1))
   const status = paused ? '已暂停' : error ? '异常' : '运行中'
   const updated = lastUpdatedAt ? time(lastUpdatedAt) : '等待刷新'
-  const alerts = live.slice(0, 2).map(({ id, quote, createdAt, kind, unread }) => ({
+  const alerts = today.slice(0, 2).map(({ id, quote, createdAt, kind, unread }) => ({
     id, name: quote.name, time: time(createdAt).slice(0, 5), kind, unread,
   }))
   const title = '股票监控 · ' + status
@@ -34,7 +34,7 @@ export function trayModel(snapshot: MonitorSnapshot, now = new Date()) {
     title,
     ...rows.slice(0, 3).map(({ name, price, percent, failed }) =>
       [name.slice(0, 8), failed ? '更新失败' : percent == null ? '等待行情' : price + ' ' + displayPercent(percent)].join(' ')),
-    '今日异动 ' + today + ' 次 · 未读 ' + unread + ' 条',
+    '今日异动 ' + today.length + ' 次 · 未读 ' + unread + ' 条',
     lastUpdatedAt ? '更新于 ' + updated : updated,
   ].join('\n').slice(0, 127) : title
   const panel = {

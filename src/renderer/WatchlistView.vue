@@ -38,8 +38,7 @@ interface WatchlistRow {
   stock: StockConfig
   quote?: StockQuote
   trend?: TrendState
-  step: number
-  anchorChange?: number
+  steps: { label: string; value: number; anchor?: number | null; change?: number }[]
 }
 
 const query = computed(() => search.value.trim().toLowerCase())
@@ -48,11 +47,16 @@ const rows = computed<WatchlistRow[]>(() => snapshot.stocks.flatMap((stock) => {
   const quote = snapshot.quotes[symbol]
   if (!symbol.toLowerCase().includes(query.value) && !quote?.name.toLowerCase().includes(query.value)) return []
   const trend = snapshot.trends[symbol]
-  const anchor = trend?.anchor
+  const rules = { ...snapshot.settings.rules, ...stock.rules }
+  const steps = [
+    { label: '续跌', value: rules.stepDown, anchor: trend?.anchor },
+    { label: '续涨', value: rules.stepUp, anchor: trend?.riseAnchor },
+  ].flatMap(({ label, value, anchor }) => value === null ? [] : [{
+    label, value, anchor, change: quote && anchor ? (quote.current / anchor - 1) * 100 : undefined,
+  }])
   return [{
     symbol, stock, quote, trend,
-    step: stock.rules.stepDown ?? snapshot.settings.rules.stepDown,
-    anchorChange: quote && anchor ? (quote.current / anchor - 1) * 100 : undefined,
+    steps,
   }]
 }))
 
@@ -61,7 +65,7 @@ const columns: BaseTableCol[] = [
   { colKey: 'price', title: '现价 / 昨收', minWidth: 98 },
   { colKey: 'change', title: '涨跌幅', minWidth: 95 },
   { colKey: 'range', title: '日高 / 日低', minWidth: 98 },
-  { colKey: 'trend', title: '续跌锚点', minWidth: 145 },
+  { colKey: 'trend', title: '涨跌锚点', minWidth: 145 },
   { colKey: 'actions', title: '操作', width: 153 },
 ]
 
@@ -155,10 +159,12 @@ function research(stockSymbol: string, simulated: boolean) {
         <small class="cell-meta number">{{ displayNumber(row.quote?.low) }}</small>
       </template>
       <template #trend="{ row }: { row: WatchlistRow }">
-        <strong class="number">{{ displayNumber(row.trend?.anchor) }}</strong>
-        <small class="cell-meta">{{ row.trend?.tradingDay ?? '未建立' }} · 步长 {{ row.step }}%</small>
-        <small v-if="row.anchorChange !== undefined" class="cell-meta">较锚点 <span class="number" :class="moveClass(row.anchorChange)">{{ displayPercent(row.anchorChange) }}</span></small>
-        <t-tag v-if="row.trend?.dailyTriggered" class="trend-tag" theme="primary" variant="light" size="small">已触发昨收阈值</t-tag>
+        <small class="cell-meta">{{ row.trend?.tradingDay ?? '未建立' }}</small>
+        <small v-for="step in row.steps" :key="step.label" class="cell-meta">
+          {{ step.label }} {{ step.value }}% · {{ displayNumber(step.anchor) }}
+          <span v-if="step.change !== undefined" class="number" :class="moveClass(step.change)">{{ displayPercent(step.change) }}</span>
+        </small>
+        <t-tag v-if="row.trend?.dailyDropTriggered || row.trend?.dailyRiseTriggered" class="trend-tag" theme="primary" variant="light" size="small">已触发昨收阈值</t-tag>
       </template>
       <template #actions="{ row }: { row: WatchlistRow }">
         <t-space :size="2" align="center">

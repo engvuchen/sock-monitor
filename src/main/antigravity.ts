@@ -11,6 +11,8 @@ const SYSTEM = '你是股票异动研究助手。依据所给行情和可核实�
 const RESEARCH_FOCUS: Record<AlertEvent['kind'], string> = {
   daily_threshold: '以昨收为基准，结合开盘价判断涨跌主要发生在开盘时还是盘中。',
   step_down: '以本次触发前的锚点为参考价，区分本段跌幅与全天涨跌幅。仅凭两点价格不能认定连续下跌或破位。',
+  step_up: '以本次触发前的续涨锚点为参考价，区分本段涨幅与全天涨跌幅。结合成交和板块表现核查上涨原因与高位风险。',
+  rebound: '以日内低点为参考价，区分反弹幅度与较昨收涨跌幅。核查新增利好消息、板块回流、大盘共振与超跌修复，反弹本身不能证明存在利好。',
   drawdown: '以日内高点为参考价，区分高点回撤与较昨收涨跌，说明现价相对昨收的位置。',
   manual: '这是手动调研。概括当日表现，判断是否存在异常，不预设发生了下跌或触发了告警。',
 }
@@ -26,7 +28,7 @@ export function buildResearchPrompt(alert: AlertEvent) {
     `请为 ${quote.name}（${quote.symbol}）撰写${ALERT_LABELS[alert.kind]}简报。${RESEARCH_FOCUS[alert.kind]}`,
     `行情时间 ${new Date(quote.timestamp).toISOString()}（UTC），市场状态 ${quote.marketStatus || '未知'}。昨收 ${quote.lastClose}，开盘 ${quote.open ?? '未知'}，现价 ${quote.current}，较昨收 ${formatPercent(quote.percent)}，日内高低 ${quote.high ?? '未知'} / ${quote.low ?? '未知'}，成交量 ${quote.volume ?? '未知'}，成交额 ${quote.amount ?? '未知'}。`,
     alert.kind === 'manual' ? '' : `触发参考价 ${alert.referencePrice ?? '无'}，相对参考价变化 ${formatPercent(alert.changePercent)}，阈值 ${alert.threshold === null ? '无' : formatPercent(alert.threshold)}。`,
-    trend ? `交易日 ${trend.tradingDay}，截至触发时的日内高低 ${trend.high} / ${trend.low}，下一续跌监测锚点 ${trend.anchor ?? '无'}。` : '',
+    trend ? `交易日 ${trend.tradingDay}，截至触发时的日内高低 ${trend.high} / ${trend.low}，下一续跌监测锚点 ${trend.anchor ?? '无'}，下一续涨监测锚点 ${trend.riseAnchor ?? '无'}。` : '',
     alert.simulated
       ? '首行标注【模拟异动】。仅用测试数据解释触发过程，列出实盘需要核查的事项。不要将模拟行情当作真实事件，也不要用真实新闻解释模拟波动或附来源链接。'
       : '以行情时间为截止点，按交易所当地时间核对事件发生与消息发布时间。优先查公司和交易所公告，再比较同一时段的行业、主要指数和个股表现。缺少可比数据时不要断言放量或跑输市场。',

@@ -1,7 +1,10 @@
 export interface AlertRules {
-  dailyThreshold: number
-  stepDown: number
+  dailyDropThreshold: number | null
+  dailyRiseThreshold: number | null
+  stepDown: number | null
+  stepUp: number | null
   drawdown: number | null
+  rebound: number | null
   cooldownMinutes: number
 }
 
@@ -34,13 +37,17 @@ export interface TrendState {
   high: number
   low: number
   anchor: number | null
+  riseAnchor: number | null
   lastAlertAt: number | null
   lastQuoteAt: number
-  dailyTriggered: boolean
+  dailyDropTriggered: boolean
+  dailyRiseTriggered: boolean
   drawdownTriggered: boolean
+  reboundTriggered: boolean
+  recheckOnUpgrade?: boolean
 }
 
-export type AlertKind = 'daily_threshold' | 'step_down' | 'drawdown' | 'manual'
+export type AlertKind = 'daily_threshold' | 'step_down' | 'step_up' | 'drawdown' | 'rebound' | 'manual'
 
 export interface AlertSignal {
   kind: AlertKind
@@ -145,6 +152,8 @@ export interface StockMonitorApi {
 export const ALERT_LABELS: Record<AlertKind, string> = {
   daily_threshold: '昨收涨跌阈值',
   step_down: '持续下探',
+  step_up: '持续拉升',
   drawdown: '日内高点回落',
+  rebound: '低点反弹',
   manual: '手动调研',
 }

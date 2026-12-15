@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -17,6 +17,7 @@ const quote: StockQuote = {
 
 function setup() {
   vi.useFakeTimers()
+  vi.setSystemTime(quote.timestamp)
   const directory = mkdtempSync(join(tmpdir(), 'sock-monitor-'))
   const store = new Store(join(directory, 'data.json'))
   store.update({ stocks: [{ symbol: 'AAPL', rules: {} }] })
@@ -43,6 +44,38 @@ const test = it.extend<{ monitor: ReturnType<typeof setup> }>({
 })
 
 afterEach(() => vi.useRealTimers())
+
+test('周末首次收到周五行情只展示报价，不写入趋势或发起调研', async ({ monitor }) => {
+  const { service, research, notify } = monitor
+  vi.setSystemTime(quote.timestamp + 86_400_000)
+  await service.refresh()
+  expect(service.snapshot()).toMatchObject({ quotes: { AAPL: quote }, trends: {}, alerts: [], missingQuotes: [] })
+  expect(research).not.toHaveBeenCalled()
+  expect(notify).not.toHaveBeenCalled()
+})
+
+test('加载旧版 monitor.json 时按全局和个股阈值方向迁移规则与趋势，仅未告警的行情待补评', ({ monitor }) => {
+  const file = join(monitor.directory, 'monitor.json')
+  const trend = {
+    tradingDay: '2026-12-04', high: 105, low: 97, anchor: 97, lastQuoteAt: quote.timestamp,
+    lastAlertAt: quote.timestamp, dailyTriggered: true, drawdownTriggered: false,
+  }
+  writeFileSync(file, JSON.stringify({
+    settings: { rules: { dailyThreshold: -3 } },
+    stocks: [{ symbol: 'AAPL', rules: {} }, { symbol: 'MSFT', rules: { dailyThreshold: 4 } }, { symbol: 'TSLA', rules: {} }],
+    trends: { AAPL: trend, MSFT: trend, TSLA: { ...trend, dailyTriggered: false, lastAlertAt: null } },
+  }))
+  const { settings, stocks, trends } = new Store(file).current
+  expect(settings.rules).toMatchObject({ dailyDropThreshold: 3, dailyRiseThreshold: 2 })
+  expect(settings.rules).not.toHaveProperty('dailyThreshold')
+  expect(stocks.map((stock) => stock.rules)).toEqual([{}, { dailyRiseThreshold: 4 }, {}])
+  expect(trends.AAPL).toMatchObject({
+    dailyDropTriggered: true, dailyRiseTriggered: false, riseAnchor: 105, reboundTriggered: false, recheckOnUpgrade: false,
+  })
+  expect(trends.AAPL).not.toHaveProperty('dailyTriggered')
+  expect(trends.MSFT).toMatchObject({ dailyDropTriggered: false, dailyRiseTriggered: true, recheckOnUpgrade: false })
+  expect(trends.TSLA).toMatchObject({ dailyDropTriggered: false, dailyRiseTriggered: false, recheckOnUpgrade: true })
+})
 
 test('并发刷新共享请求，期间新增自选和修改 Cookie 只补刷一次', async ({ monitor }) => {
   const { service, store, quotes } = monitor
@@ -94,7 +127,7 @@ test('停止后丢弃在途行情和补刷，不再发布快照', async ({ monit
 test('以响应时的个股规则评估，忽略旧行情及已删除股票', async ({ monitor }) => {
   const { service, quotes, store } = monitor
   const first = service.refresh()
-  service.updateRules('AAPL', { dailyThreshold: -5 })
+  service.updateRules('AAPL', { dailyDropThreshold: 5 })
   await first
   expect(store.current.alerts).toEqual([])
   expect(store.current.trends.AAPL.low).toBe(97)
@@ -117,6 +150,22 @@ test('趋势写入失败后，同一行情仍能再次触发告警', async ({ mo
   expect(notify).toHaveBeenCalledTimes(1)
   expect(store.current.alerts).toHaveLength(1)
   expect(service.snapshot().error).toBeNull()
+})
+
+test('仅启用昨收上涨阈值时模拟上涨预警', ({ monitor }) => {
+  const { service, store } = monitor
+  service.updateRules('AAPL', { dailyDropThreshold: null, dailyRiseThreshold: 3 })
+  const id = service.research('AAPL', true)
+  expect(store.current.alerts).toMatchObject([{
+    id, simulated: true, kind: 'daily_threshold', threshold: 3, changePercent: 3, quote: { current: 103, percent: 3 },
+  }])
+})
+
+test('关闭昨收涨跌阈值后模拟调研提示启用阈值且不生成预警', ({ monitor }) => {
+  const { service, store } = monitor
+  service.updateRules('AAPL', { dailyDropThreshold: null, dailyRiseThreshold: null })
+  expect(() => service.research('AAPL', true)).toThrow('请先启用昨收下跌或上涨阈值后再模拟。')
+  expect(store.current.alerts).toEqual([])
 })
 
 test('模拟和手动调研串行执行，失败可重试，进行中不重复提交或通知', async ({ monitor }) => {
@@ -251,6 +300,7 @@ test('托盘按股票区分行情缺失、整批失败和恢复，不展示缓�
 test('暂停跨本地午夜后今日异动清零，保留未读且不请求行情', async ({ monitor }) => {
   const { service, quotes } = monitor
   vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 59, 500))
+  quotes.mockResolvedValueOnce([{ ...quote, timestamp: Date.now() }])
   await service.refresh()
   service.setPaused(true)
   let tooltip = trayModel(service.snapshot()).tooltip
@@ -259,6 +309,8 @@ test('暂停跨本地午夜后今日异动清零，保留未读且不请求行�
   expect(tooltip).toContain('今日异动 1 次 · 未读 1 条')
   await vi.advanceTimersByTimeAsync(1)
   expect(tooltip).toContain('今日异动 0 次 · 未读 1 条')
+  expect(trayModel(service.snapshot()).panel.alerts).toEqual([])
+  expect(service.snapshot().alerts).toHaveLength(1)
   expect(quotes).toHaveBeenCalledTimes(1)
 })
 

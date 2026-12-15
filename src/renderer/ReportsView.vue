@@ -50,7 +50,7 @@ const details = computed(() => {
     { label: '触发参考价', value: displayNumber(referencePrice) },
     { label: '触发变化', value: displayPercent(changePercent), tone: moveClass(changePercent) },
     { label: '触发阈值', value: threshold === null ? '—' : displayPercent(threshold) },
-    { label: '触发后锚点', value: displayNumber(trend?.anchor) },
+    { label: '续跌 / 续涨锚点', value: `${displayNumber(trend?.anchor)} / ${displayNumber(trend?.riseAnchor)}` },
     { label: '日内最高 / 最低', value: `${displayNumber(trend?.high ?? quote.high)} / ${displayNumber(trend?.low ?? quote.low)}` },
     { label: '成交量 / 成交额', value: `${displayNumber(quote.volume)} / ${displayNumber(quote.amount)}` },
   ]
@@ -160,8 +160,8 @@ async function followLink(event: MouseEvent) {
         </t-descriptions-item>
       </t-descriptions>
       <t-alert
-        v-if="alert.kind === 'step_down'" class="trend-note" theme="info"
-        :message="`较上一次续跌锚点下探 ${Math.abs(alert.changePercent).toFixed(2)}%，本次触发价成为下一次监测的锚点。`"
+        v-if="alert.kind === 'step_down' || alert.kind === 'step_up'" class="trend-note" theme="info"
+        :message="`较上一次${alert.kind === 'step_up' ? '续涨锚点拉升' : '续跌锚点下探'} ${Math.abs(alert.changePercent).toFixed(2)}%，本次触发价成为下一次监测的锚点。`"
       />
 
       <section class="report-body">
