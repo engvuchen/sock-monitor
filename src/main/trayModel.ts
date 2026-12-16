@@ -1,6 +1,7 @@
 import type { Rectangle } from 'electron'
 import type { AppSettings, MonitorSnapshot } from '../shared/types'
 import { displayNumber, displayPercent, isLiveAlert } from '../renderer/format'
+import { trayColors } from './trayColors'
 
 const time = (ms: number) => new Date(ms).toTimeString().slice(0, 8)
 
@@ -42,23 +43,21 @@ export function trayModel(snapshot: MonitorSnapshot, now = new Date()) {
     visibleRows: settings.trayRows, alertsFirst: settings.trayAlertsFirst,
   }
   const badge = settings.trayMode === 'percent' && rows[0]?.failed
-    ? { color: red, text: '!' }
+    ? { color: trayColors.error, text: '!' }
     : badgeFor(settings.trayMode, unread, rows[0]?.percent, paused, error)
   return { panel, tooltip, badge }
 }
 
-const green = 0x087a53
-const red = 0xdc3545
 function badgeFor(mode: AppSettings['trayMode'], unread: number, percent: number | undefined, paused: boolean, error: string | null) {
   if (mode === 'percent' && percent != null) {
     const value = Math.abs(percent)
     return {
-      color: percent > 0 ? red : percent < 0 ? green : 0x526777,
+      color: percent > 0 ? trayColors.error : percent < 0 ? trayColors.success : trayColors.neutral,
       text: value >= 99.5 ? '99+' : value < 9.95 ? value.toFixed(1) : value.toFixed(),
     }
   }
-  if (mode === 'unread' && unread) return { color: red, text: unread > 9 ? '9+' : String(unread) }
-  return paused ? { color: 0xd97706, text: 'II' } : error ? { color: red, text: '!' } : { color: 0x2563eb, text: '' }
+  if (mode === 'unread' && unread) return { color: trayColors.error, text: unread > 9 ? '9+' : String(unread) }
+  return paused ? { color: trayColors.warning, text: 'II' } : error ? { color: trayColors.error, text: '!' } : { color: trayColors.brand, text: '' }
 }
 
 // 100% 缩放使用 3×5 字形，125% 缩放使用 5×7，所有笔画对齐物理像素。
@@ -103,7 +102,7 @@ export function badgeBitmap({ text, color }: { text: string; color: number }, si
     const rows = font[text[i]]
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < w * unit; x++) {
-        if (rows[Math.floor(y / unit)] & (1 << (w - 1 - Math.floor(x / unit)))) put(start + x, top + gap + y, 0xffffff)
+        if (rows[Math.floor(y / unit)] & (1 << (w - 1 - Math.floor(x / unit)))) put(start + x, top + gap + y, trayColors.text)
       }
     }
     start += w * unit + gap

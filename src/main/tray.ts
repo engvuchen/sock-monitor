@@ -48,9 +48,9 @@ export function createTray(monitor: MonitorService, icon: string, pageUrl: strin
     const bounds = tray.getBounds()
     const anchor = bounds.width ? bounds : { ...screen.getCursorScreenPoint(), width: 0, height: 0 }
     const { workArea } = screen.getDisplayNearestPoint(anchor)
-    // 与 Panel.vue 的外边距、标题、统计、异动标题和底栏高度对应。
-    const height = 174 + Math.max(1, Math.min(data.rows.length, data.visibleRows)) * 48
-      + Math.max(1, data.alerts.length) * 30 + (data.error ? 26 : 0)
+    // 与 Panel.vue 的 --sm-panel-* 同步：外边距 8×2 + 顶栏 48 + 统计 36 + 异动标题 32 + 底栏 44 = 176。
+    const height = 176 + Math.max(1, Math.min(data.rows.length, data.visibleRows)) * 48
+      + Math.max(1, data.alerts.length) * 32 + (data.error ? 28 : 0)
     panel.setBounds(panelBounds(anchor, workArea, height))
     panel.webContents.send('panel:data', data)
     if (!panel.isVisible()) panel.show()

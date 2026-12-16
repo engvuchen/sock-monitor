@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { badgeBitmap, panelBounds } from '../src/main/trayModel'
+import { trayColors } from '../src/main/trayColors'
 import { DEFAULT_SETTINGS, validateSettings } from '../src/shared/settings'
 
 it('面板适配副屏负坐标、不同任务栏位置与工作区上限', () => {
@@ -19,7 +20,7 @@ it('拒绝无效行数', () => {
 
 it.each([16, 20, 24, 28, 32, 40, 48])('%i 像素角标保留上方行情折线，状态可区分', (size) => {
   const base = Buffer.alloc(size * size * 4, 0x55)
-  const render = (text: string) => badgeBitmap({ color: 0xdc3545, text }, size, base)
+  const render = (text: string) => badgeBitmap({ color: trayColors.error, text }, size, base)
   const logo = render('')
   const images = ['', 'II', '!', '3', '9+', '99+', '2.3'].map((text) => {
     const pixels = render(text)
@@ -30,4 +31,14 @@ it.each([16, 20, 24, 28, 32, 40, 48])('%i 像素角标保留上方行情折线�
   })
   expect(logo.equals(Buffer.alloc(logo.length, 0x55))).toBe(true)
   expect(new Set(images).size).toBe(images.length)
+})
+
+it('托盘角标按 TDesign 状态色绘制底色和反色文字', () => {
+  const colors = [trayColors.error, trayColors.success, trayColors.neutral, trayColors.warning]
+  expect(new Set([...colors, trayColors.text]).size).toBe(5)
+  for (const color of colors) {
+    const pixels = badgeBitmap({ color, text: '!' }, 16, Buffer.alloc(16 * 16 * 4))
+    const values = new Set(new Uint32Array(pixels.buffer, pixels.byteOffset, 16 * 16))
+    expect(values).toEqual(new Set([0, 0xff000000 + color, 0xff000000 + trayColors.text]))
+  }
 })

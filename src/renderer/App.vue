@@ -123,7 +123,7 @@ function setPaused(paused: boolean) {
       </t-space>
     </header>
 
-    <main class="workspace-content">
+    <main class="workspace-content narrow-scrollbar">
       <t-alert v-if="notice" class="notice" theme="error" :message="notice" />
       <template v-if="snapshot">
         <WatchlistView v-model:search="stockSearch" v-if="page === 'stocks'" :snapshot="snapshot" :run="run" @open-alert="openTarget({ page: 'alerts', id: $event })" />

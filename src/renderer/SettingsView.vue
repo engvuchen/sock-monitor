@@ -23,7 +23,7 @@ const timeoutSeconds = ref<number | string>(settings.ai.timeoutSeconds)
 const args = ref(JSON.stringify(cliArgs))
 const saving = ref(false)
 const testing = ref(false)
-const saveResult = ref<ConnectionResult>()
+const saveError = ref('')
 const testResult = ref<ConnectionResult>()
 const api = window.stockMonitor
 
@@ -38,7 +38,7 @@ function reset() {
   pollSeconds.value = savedSettings.pollSeconds
   timeoutSeconds.value = savedAi.timeoutSeconds
   args.value = JSON.stringify(savedCliArgs)
-  saveResult.value = undefined
+  saveError.value = ''
   testResult.value = undefined
 }
 
@@ -62,16 +62,15 @@ function currentAi(): AiSettings {
 async function save() {
   if (saving.value || testing.value) return
   saving.value = true
-  saveResult.value = undefined
+  saveError.value = ''
   try {
     const next = { ...draft, pollSeconds: Number(pollSeconds.value), rules: { ...draft.rules }, ai: currentAi() }
     validateSettings(next)
     await api.saveSettings(next)
     savedArgs = next.ai.cliArgs
-    saveResult.value = { ok: true, message: '设置已保存。' }
     MessagePlugin.success('设置已保存')
   } catch (error) {
-    saveResult.value = { ok: false, message: errorText(error) }
+    saveError.value = errorText(error)
   } finally {
     saving.value = false
   }
@@ -96,10 +95,6 @@ async function test() {
 </script>
 
 <template>
-  <section class="page-heading">
-    <div><h1>系统设置</h1><p>配置行情刷新、默认预警规则和 Antigravity 连接。</p></div>
-  </section>
-
   <t-form class="settings-layout" label-align="top" :disabled="saving || testing" @submit="save">
     <t-card header-bordered>
       <template #title><h2 class="settings-card-title"><NotificationIcon />监控与通知</h2></template>
@@ -212,12 +207,14 @@ async function test() {
       <t-alert v-if="testResult" class="form-notice" :theme="testResult.ok ? 'success' : 'error'" :message="testResult.message" />
     </t-card>
 
-    <div class="form-actions settings-save">
-      <t-alert v-if="saveResult" :theme="saveResult.ok ? 'success' : 'error'" :message="saveResult.message" />
-      <t-button type="button" variant="outline" :disabled="saving || testing" @click="reset">重置</t-button>
-      <t-button type="submit" theme="primary" :loading="saving" :disabled="testing">
-        <template #icon><CheckCircleIcon /></template>{{ saving ? '保存中' : '保存设置' }}
-      </t-button>
+    <div class="settings-save">
+      <t-alert v-if="saveError" theme="error" :message="saveError" />
+      <div class="form-actions">
+        <t-button type="button" variant="outline" :disabled="saving || testing" @click="reset">重置</t-button>
+        <t-button type="submit" theme="primary" :loading="saving" :disabled="testing">
+          <template #icon><CheckCircleIcon /></template>{{ saving ? '保存中' : '保存设置' }}
+        </t-button>
+      </div>
     </div>
   </t-form>
 </template>

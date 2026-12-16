@@ -113,8 +113,9 @@ function research(stockSymbol: string) {
           :key="i" :x="i * 22" :y="160 - height" width="13" :height="height" rx="2" />
       </g>
       <path d="M0 122 55 94 76 107 137 68 167 91 211 58 236 73 272 38 297 54 336 23"
-        fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
-      <circle cx="336" cy="23" r="5" fill="#bde9ff" stroke="#60a5fa" stroke-opacity=".28" stroke-width="10" />
+        fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="3" stroke-linejoin="round" />
+      <circle cx="336" cy="23" r="10" fill="var(--td-brand-color-2)" />
+      <circle cx="336" cy="23" r="5" fill="var(--td-brand-color)" stroke="var(--td-bg-color-container)" stroke-width="2" />
     </svg>
   </section>
 

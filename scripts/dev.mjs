@@ -50,6 +50,7 @@ const buildContext = await esbuild.context({
   entryPoints: ['src/main/index.ts', 'src/preload/index.ts'],
   bundle: true,
   platform: 'node',
+  loader: { '.css': 'text' },
   target: 'node22',
   format: 'cjs',
   external: ['electron'],

@@ -43,7 +43,7 @@ async function run(action: Promise<void>) {
     <button v-if="failure || data.error" class="issue up" :title="failure || data.error || ''" @click="api.open()">
       {{ failure || data.error }}
     </button>
-    <section class="quotes" aria-label="自选行情">
+    <section class="quotes narrow-scrollbar" aria-label="自选行情">
       <button v-for="row in data.rows" :key="row.symbol" @click="api.open({ page: 'stocks', symbol: row.symbol })">
         <span class="identity"><strong>{{ row.name }}</strong><small class="muted">{{ row.symbol }}</small></span>
         <b class="number">{{ row.price }}</b>
@@ -74,55 +74,56 @@ async function run(action: Promise<void>) {
 
 <style>
 html { scrollbar-gutter: auto; overflow: hidden; }
-body { background: transparent; padding: 8px; }
+body { background: transparent; padding: var(--sm-panel-inset); }
 .mini {
-  height: calc(100vh - 16px);
+  height: calc(100vh - 2 * var(--sm-panel-inset));
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  background: var(--td-bg-color-container, white);
-  box-shadow: 0 2px 8px #0d204530, inset 0 0 0 1px var(--td-component-stroke);
+  border-radius: var(--td-radius-large);
+  background: var(--td-bg-color-container);
+  box-shadow: var(--td-shadow-2), inset 0 0 0 1px var(--td-component-stroke);
   overflow: hidden;
-  font-size: 13px;
+  font: var(--td-font-body-medium);
 }
 .mini > * { flex: none; }
-.mini header, .summary, .mini footer, .mini button { display: flex; align-items: center; gap: 8px; }
-.mini header, .mini footer { padding: 0 10px 0 16px; }
-.mini header { height: 46px; font-size: 16px; }
-.state { margin-left: auto; font-size: 12px; }
-.state.running { color: var(--td-brand-color); }
+.mini header, .summary, .mini footer, .mini button { display: flex; align-items: center; gap: var(--td-size-4); }
+.mini header, .mini footer { padding: 0 var(--td-size-4) 0 var(--td-size-6); }
+.mini header { height: var(--sm-panel-header-h); font: var(--td-font-title-medium); }
+.state { margin-left: auto; font: var(--td-font-body-small); }
+.state.running { color: var(--td-text-color-brand); }
 .state.paused { color: var(--td-warning-color); }
 .mini button {
-  height: 30px;
+  height: var(--td-size-10);
   background: transparent;
   color: inherit;
   border: none;
-  padding: 0 8px;
+  padding: 0 var(--td-size-4);
   cursor: pointer;
   font: inherit;
   white-space: nowrap;
 }
-.mini button:hover { background: var(--td-brand-color-light); }
+.mini button:hover:not(:disabled) { background: var(--td-brand-color-light); }
 .mini button:focus-visible { outline: 2px solid var(--td-brand-color); outline-offset: -2px; }
 .mini button:disabled { opacity: .6; cursor: wait; }
-.summary { height: 36px; justify-content: space-around; background: var(--td-bg-color-page); }
-.summary b { margin-left: 4px; }
-.mini .issue { display: block; height: 26px; text-align: left; color: var(--td-error-color); padding-inline: 16px; }
+.summary { height: var(--sm-panel-summary-h); justify-content: space-around; background: var(--td-bg-color-secondarycontainer); }
+.summary b { margin-left: var(--td-size-2); font-variant-numeric: tabular-nums; }
+.mini .issue { display: block; height: var(--sm-panel-issue-h); text-align: left; color: var(--td-error-color); padding-inline: var(--td-size-6); }
 .mini .quotes { flex: 1; overflow-y: auto; }
-.mini section button { width: 100%; padding: 0 16px; }
-.quotes button { height: 48px; font-size: 14px; }
+.mini section button { width: 100%; padding: 0 var(--td-size-6); }
+.quotes button { height: var(--sm-panel-row-h); }
 .identity, .events strong { flex: 1; min-width: 0; text-align: left; }
-.identity strong, .identity small { display: block; line-height: 18px; }
+.identity strong, .identity small { display: block; }
 .mini strong, .issue { overflow: hidden; text-overflow: ellipsis; }
-.change { min-width: 74px; text-align: right; }
+.change { min-width: var(--td-size-16); text-align: right; }
 .events { box-shadow: inset 0 1px var(--td-component-stroke); }
 .events.first { order: -1; box-shadow: inset 0 -1px var(--td-component-stroke); }
 .mini header, .summary, .mini .issue { order: -2; }
-.mini .headline { height: 32px; font-weight: 600; color: var(--td-brand-color); }
+.events button, .empty { height: var(--sm-panel-alert-h); }
+.mini .headline { height: var(--sm-panel-headline-h); font: var(--td-font-title-small); color: var(--td-text-color-brand); }
 .mini .headline svg { color: inherit; }
 .headline small { margin-left: auto; }
-.empty { display: block; padding-left: 16px; line-height: 30px; }
-.mini footer { height: 44px; border-top: 1px solid var(--td-component-stroke); }
-.mini footer button { gap: 5px; border-radius: 6px; }
+.empty { display: flex; align-items: center; padding-left: var(--td-size-6); }
+.mini footer { height: var(--sm-panel-footer-h); border-top: 1px solid var(--td-component-stroke); font: var(--td-font-body-small); }
+.mini footer button { gap: var(--td-size-2); border-radius: var(--td-radius-default); }
 .mini footer time { margin-right: auto; }
 </style>

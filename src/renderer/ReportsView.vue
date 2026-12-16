@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MarkdownIt from 'markdown-it'
-import { ActivityIcon, CopyIcon, LightbulbIcon, PlayCircleIcon, RefreshIcon } from 'tdesign-icons-vue-next'
+import { ActivityIcon, CopyIcon, LightbulbIcon, PlayCircleIcon, RefreshIcon, TrendingDownIcon, TrendingUpIcon } from 'tdesign-icons-vue-next'
 import { Descriptions as TDescriptions, DescriptionsItem as TDescriptionsItem } from 'tdesign-vue-next/es/descriptions'
 import { MessagePlugin } from 'tdesign-vue-next/es/message'
 import { RadioGroup as TRadioGroup } from 'tdesign-vue-next/es/radio'
@@ -27,6 +27,23 @@ const alert = computed(() => filteredAlerts.value.find((item) => item.id === sel
 const linkError = ref('')
 const wideScreen = window.matchMedia('(min-width: 1280px)')
 const detailColumns = ref(wideScreen.matches ? 4 : 2)
+const timelineList = ref<HTMLElement>()
+
+watch(timelineList, (list, _, onCleanup) => {
+  if (!list) return
+  const workspace = list.closest('.workspace-content')!
+  const fitTimeline = () => {
+    const available = workspace.getBoundingClientRect().bottom - list.getBoundingClientRect().top
+    list.style.setProperty('--available-height', `${available}px`)
+  }
+  const observer = new ResizeObserver(fitTimeline)
+  observer.observe(workspace)
+  workspace.addEventListener('scroll', fitTimeline)
+  onCleanup(() => {
+    observer.disconnect()
+    workspace.removeEventListener('scroll', fitTimeline)
+  })
+})
 
 function resizeDetails(event: MediaQueryListEvent) {
   detailColumns.value = event.matches ? 4 : 2
@@ -102,10 +119,6 @@ async function followLink(event: MouseEvent) {
 </script>
 
 <template>
-  <section class="page-heading">
-    <div><h1>异动与 AI 调研</h1><p>回看预警触发时的行情、趋势和调研结果。</p></div>
-  </section>
-
   <t-card v-if="!alerts.length">
     <t-empty class="panel-empty" title="暂无异动记录" description="触发预警或发起调研后，可在这里查看行情快照和调研报告。" />
   </t-card>
@@ -116,13 +129,17 @@ async function followLink(event: MouseEvent) {
       <div class="timeline-filters">
         <t-radio-group v-model="filter" :options="filters" theme="button" variant="default-filled" size="small" aria-label="筛选异动时间线" />
       </div>
-      <div v-if="filteredAlerts.length" class="timeline-list">
+      <div v-if="filteredAlerts.length" ref="timelineList" class="timeline-list narrow-scrollbar">
         <button
           v-for="item in filteredAlerts" :key="item.id" class="timeline-item" type="button"
           :aria-pressed="alert?.id === item.id" @click="selected = item.id"
         >
-          <span class="timeline-icon">
-            <PlayCircleIcon v-if="item.simulated" /><LightbulbIcon v-else-if="item.kind === 'manual'" /><ActivityIcon v-else />
+          <span class="timeline-icon" :class="moveClass(item.changePercent)">
+            <PlayCircleIcon v-if="item.simulated" />
+            <LightbulbIcon v-else-if="item.kind === 'manual'" />
+            <TrendingUpIcon v-else-if="item.changePercent > 0" />
+            <TrendingDownIcon v-else-if="item.changePercent < 0" />
+            <ActivityIcon v-else />
           </span>
           <span class="timeline-info">
             <strong><span v-if="item.unread" class="up">● </span>{{ item.quote.name }}</strong>

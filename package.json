@@ -11,7 +11,7 @@
     "start": "electron .",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
-    "build": "vite build && esbuild src/main/index.ts src/preload/index.ts --bundle --platform=node --target=node22 --format=cjs --external:electron --entry-names=[dir] --out-extension:.js=.cjs --outdir=dist/electron",
+    "build": "vite build && esbuild src/main/index.ts src/preload/index.ts --bundle --platform=node --loader:.css=text --target=node22 --format=cjs --external:electron --entry-names=[dir] --out-extension:.js=.cjs --outdir=dist/electron",
     "package:win": "npm run build && electron-builder --win --x64"
   },
   "dependencies": {

@@ -8,6 +8,7 @@ import { Input } from 'tdesign-vue-next/es/input'
 import { Loading } from 'tdesign-vue-next/es/loading'
 import { Tag } from 'tdesign-vue-next/es/tag'
 import App from './App.vue'
+import './tokens.css'
 import './styles.css'
 
 const app = createApp(App)

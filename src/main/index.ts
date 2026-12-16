@@ -30,7 +30,7 @@ function showWindow() {
   if (!window) {
     const created = new BrowserWindow({
       width: 1340, height: 850, minWidth: 920, minHeight: 640, show: false,
-      backgroundColor: '#f4f7fb', icon, autoHideMenuBar: true,
+      icon, autoHideMenuBar: true,
       webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
     })
     window = created

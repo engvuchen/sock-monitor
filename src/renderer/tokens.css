@@ -1,0 +1,41 @@
+:root, :root[theme-mode="light"] {
+  color-scheme: light;
+}
+
+:root[theme-mode="dark"] {
+  color-scheme: dark;
+}
+
+:root {
+  --sm-quote-up: var(--td-error-color);
+  --sm-quote-up-bg: var(--td-error-color-light);
+  --sm-quote-down: var(--td-success-color);
+  --sm-quote-down-bg: var(--td-success-color-light);
+  --sm-quote-flat: var(--td-text-color-secondary);
+
+  --sm-content-max-width: var(--td-screen-xl);
+  --sm-topbar-height: var(--td-size-15);
+  --sm-workspace-inset: max(var(--td-size-8), (100vw - var(--sm-content-max-width)) / 2);
+  --sm-workspace-top: var(--td-size-8);
+  --sm-workspace-bottom: var(--td-size-6);
+  --sm-timeline-width: minmax(260px, 312px);
+
+  /* 与 src/main/tray.ts 的窗口高度计算同步。 */
+  --sm-panel-inset: var(--td-size-4);
+  --sm-panel-header-h: var(--td-size-13);
+  --sm-panel-summary-h: var(--td-size-11);
+  --sm-panel-issue-h: var(--td-size-9);
+  --sm-panel-row-h: var(--td-size-13);
+  --sm-panel-headline-h: var(--td-size-10);
+  --sm-panel-alert-h: var(--td-size-10);
+  --sm-panel-footer-h: 44px;
+}
+
+@media (max-width: 1100px) {
+  :root {
+    --sm-topbar-height: var(--td-size-14);
+    --sm-workspace-inset: var(--td-size-6);
+    --sm-workspace-top: var(--td-size-6);
+    --sm-timeline-width: minmax(232px, 260px);
+  }
+}
