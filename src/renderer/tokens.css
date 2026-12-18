@@ -8,9 +8,7 @@
 
 :root {
   --sm-quote-up: var(--td-error-color);
-  --sm-quote-up-bg: var(--td-error-color-light);
   --sm-quote-down: var(--td-success-color);
-  --sm-quote-down-bg: var(--td-success-color-light);
   --sm-quote-flat: var(--td-text-color-secondary);
 
   --sm-content-max-width: var(--td-screen-xl);

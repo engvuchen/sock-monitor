@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MarkdownIt from 'markdown-it'
-import { ActivityIcon, CopyIcon, LightbulbIcon, PlayCircleIcon, RefreshIcon, TrendingDownIcon, TrendingUpIcon } from 'tdesign-icons-vue-next'
+import { CopyIcon, LightbulbIcon, RefreshIcon } from 'tdesign-icons-vue-next'
 import { Descriptions as TDescriptions, DescriptionsItem as TDescriptionsItem } from 'tdesign-vue-next/es/descriptions'
 import { MessagePlugin } from 'tdesign-vue-next/es/message'
 import { RadioGroup as TRadioGroup } from 'tdesign-vue-next/es/radio'
@@ -134,13 +134,6 @@ async function followLink(event: MouseEvent) {
           v-for="item in filteredAlerts" :key="item.id" class="timeline-item" type="button"
           :aria-pressed="alert?.id === item.id" @click="selected = item.id"
         >
-          <span class="timeline-icon" :class="moveClass(item.changePercent)">
-            <PlayCircleIcon v-if="item.simulated" />
-            <LightbulbIcon v-else-if="item.kind === 'manual'" />
-            <TrendingUpIcon v-else-if="item.changePercent > 0" />
-            <TrendingDownIcon v-else-if="item.changePercent < 0" />
-            <ActivityIcon v-else />
-          </span>
           <span class="timeline-info">
             <strong><span v-if="item.unread" class="up">● </span>{{ item.quote.name }}</strong>
             <small>{{ item.simulated ? '模拟 · ' : '' }}{{ ALERT_LABELS[item.kind] }}</small>
@@ -148,7 +141,7 @@ async function followLink(event: MouseEvent) {
           </span>
           <span class="timeline-state">
             <strong class="number" :class="moveClass(item.changePercent)">{{ displayPercent(item.changePercent) }}</strong>
-            <t-tag size="small" variant="light" :theme="statuses[item.report.status].theme">{{ statuses[item.report.status].text }}</t-tag>
+            <small class="muted" :data-status="item.report.status">{{ statuses[item.report.status].text }}</small>
           </span>
         </button>
       </div>
