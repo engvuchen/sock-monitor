@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref, shallowRef } from 'vue'
-import { ActivityIcon, ArrowRightUpIcon, PauseIcon, PlayIcon, RefreshIcon } from 'tdesign-icons-vue-next'
+import { ArrowRightUpIcon, ChevronRightIcon, PauseIcon, PlayIcon, RefreshIcon } from 'tdesign-icons-vue-next'
 import { ALERT_LABELS, type PanelData } from '../shared/types'
 import { displayPercent, errorText, moveClass } from './format'
 
@@ -37,8 +37,8 @@ async function run(action: Promise<void>) {
     </header>
     <div class="summary">
       <span>自选 <b>{{ data.rows.length }}</b></span>
-      <span class="up">上涨 <b>{{ data.rows.filter(row => row.percent != null && row.percent > 0).length }}</b></span>
-      <span class="down">下跌 <b>{{ data.rows.filter(row => row.percent != null && row.percent < 0).length }}</b></span>
+      <span>上涨 <b class="up">{{ data.rows.filter(row => row.percent != null && row.percent > 0).length }}</b></span>
+      <span>下跌 <b class="down">{{ data.rows.filter(row => row.percent != null && row.percent < 0).length }}</b></span>
     </div>
     <button v-if="failure || data.error" class="issue up" :title="failure || data.error || ''" @click="api.open()">
       {{ failure || data.error }}
@@ -54,7 +54,9 @@ async function run(action: Promise<void>) {
     </section>
     <section class="events" :class="{ first: data.alertsFirst && data.alerts.length }">
       <button class="headline" @click="api.open({ page: 'alerts' })">
-        <ActivityIcon size="16px" />今日异动 <small v-if="data.unread" class="up">全部未读 {{ data.unread }}</small>
+        <span>今日异动</span>
+        <small v-if="data.unread" class="up">全部未读 {{ data.unread }}</small>
+        <ChevronRightIcon class="muted" size="16px" />
       </button>
       <button v-for="alert in data.alerts" :key="alert.id" @click="api.open({ page: 'alerts', id: alert.id })">
         <time class="number muted">{{ alert.time }}</time><strong>{{ alert.name }}</strong>
@@ -86,7 +88,7 @@ body { background: transparent; padding: var(--sm-panel-inset); }
   font: var(--td-font-body-medium);
 }
 .mini > * { flex: none; }
-.mini header, .summary, .mini footer, .mini button { display: flex; align-items: center; gap: var(--td-size-4); }
+.mini header, .mini footer, .mini button { display: flex; align-items: center; gap: var(--td-size-4); }
 .mini header, .mini footer { padding: 0 var(--td-size-4) 0 var(--td-size-6); }
 .mini header { height: var(--sm-panel-header-h); font: var(--td-font-title-medium); }
 .state { margin-left: auto; font: var(--td-font-body-small); }
@@ -105,23 +107,32 @@ body { background: transparent; padding: var(--sm-panel-inset); }
 .mini button:hover:not(:disabled) { background: var(--td-brand-color-light); }
 .mini button:focus-visible { outline: 2px solid var(--td-brand-color); outline-offset: -2px; }
 .mini button:disabled { opacity: .6; cursor: wait; }
-.summary { height: var(--sm-panel-summary-h); justify-content: space-around; background: var(--td-bg-color-secondarycontainer); }
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  height: var(--sm-panel-summary-h);
+  text-align: center;
+  color: var(--td-text-color-secondary);
+  background: color-mix(in srgb, var(--td-bg-color-secondarycontainer) 50%, transparent);
+}
+.summary span + span { border-left: 1px solid var(--td-component-stroke); }
 .summary b { margin-left: var(--td-size-2); font-variant-numeric: tabular-nums; }
+.summary span:first-child b { color: var(--td-text-color-primary); }
 .mini .issue { display: block; height: var(--sm-panel-issue-h); text-align: left; color: var(--td-error-color); padding-inline: var(--td-size-6); }
-.mini .quotes { flex: 1; overflow-y: auto; }
+.mini .quotes { flex: 1; overflow-y: auto; margin-block: var(--sm-panel-section-gap); }
 .mini section button { width: 100%; padding: 0 var(--td-size-6); }
 .quotes button { height: var(--sm-panel-row-h); }
 .identity, .events strong { flex: 1; min-width: 0; text-align: left; }
-.identity strong, .identity small { display: block; }
+.identity { display: flex; flex-direction: column; gap: var(--td-size-2); }
 .mini strong, .issue { overflow: hidden; text-overflow: ellipsis; }
 .change { min-width: var(--td-size-16); text-align: right; }
-.events { box-shadow: inset 0 1px var(--td-component-stroke); }
+.events { padding-block: var(--sm-panel-section-gap); box-shadow: inset 0 1px var(--td-component-stroke); }
 .events.first { order: -1; box-shadow: inset 0 -1px var(--td-component-stroke); }
 .mini header, .summary, .mini .issue { order: -2; }
 .events button, .empty { height: var(--sm-panel-alert-h); }
-.mini .headline { height: var(--sm-panel-headline-h); font: var(--td-font-title-small); color: var(--td-text-color-brand); }
-.mini .headline svg { color: inherit; }
-.headline small { margin-left: auto; }
+.mini .headline { height: var(--sm-panel-headline-h); font: var(--td-font-title-small); }
+.headline span { margin-right: auto; }
 .empty { display: flex; align-items: center; padding-left: var(--td-size-6); }
 .mini footer { height: var(--sm-panel-footer-h); border-top: 1px solid var(--td-component-stroke); font: var(--td-font-body-small); }
 .mini footer button { gap: var(--td-size-2); border-radius: var(--td-radius-default); }

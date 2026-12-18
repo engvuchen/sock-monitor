@@ -38,13 +38,14 @@
 
 ### 托盘迷你面板几何契约（与 `src/main/tray.ts` 联动）
 
-修改以下任一值必须同步更新 `src/main/tray.ts` 的高度公式（`176 + rows * 48 + alerts * 32 + (error ? 28 : 0)`）：
+修改以下任一值必须同步更新 `src/main/tray.ts` 的高度公式（`192 + rows * 56 + alerts * 36 + (error ? 28 : 0)`）：
 
 - `--sm-panel-inset`: `var(--td-size-4)`（`8px`，上下共 `16px`）
 - `--sm-panel-header-h`: `var(--td-size-13)`（`48px`）
 - `--sm-panel-summary-h`: `var(--td-size-11)`（`36px`）
 - `--sm-panel-issue-h`: `var(--td-size-9)`（`28px`）
-- `--sm-panel-row-h`: `var(--td-size-13)`（`48px`）
+- `--sm-panel-section-gap`: `var(--td-size-2)`（`4px`，行情和异动区上下共 `16px`）
+- `--sm-panel-row-h`: `var(--td-size-14)`（`56px`）
 - `--sm-panel-headline-h`: `var(--td-size-10)`（`32px`）
-- `--sm-panel-alert-h`: `var(--td-size-10)`（`32px`）
+- `--sm-panel-alert-h`: `var(--td-size-11)`（`36px`）
 - `--sm-panel-footer-h`: `44px`

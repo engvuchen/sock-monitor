@@ -111,7 +111,7 @@ function setPaused(paused: boolean) {
           </t-button>
           <t-button variant="outline" :loading="snapshot.refreshing" @click="run(api.refresh)">
             <template #icon><RefreshIcon /></template>
-            {{ snapshot.refreshing ? '刷新中' : '立即刷新' }}
+            {{ snapshot.refreshing ? '正在刷新' : '立即刷新' }}
           </t-button>
         </template>
         <t-tooltip :content="themeLabel">

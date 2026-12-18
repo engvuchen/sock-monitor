@@ -23,9 +23,10 @@
   --sm-panel-header-h: var(--td-size-13);
   --sm-panel-summary-h: var(--td-size-11);
   --sm-panel-issue-h: var(--td-size-9);
-  --sm-panel-row-h: var(--td-size-13);
+  --sm-panel-section-gap: var(--td-size-2);
+  --sm-panel-row-h: var(--td-size-14);
   --sm-panel-headline-h: var(--td-size-10);
-  --sm-panel-alert-h: var(--td-size-10);
+  --sm-panel-alert-h: var(--td-size-11);
   --sm-panel-footer-h: 44px;
 }
 
