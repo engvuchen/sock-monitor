@@ -105,7 +105,7 @@ function research(stockSymbol: string) {
         <dd>{{ stat.value }}</dd>
       </div>
     </dl>
-    <svg class="overview-chart" viewBox="0 0 360 160" preserveAspectRatio="none" aria-hidden="true">
+    <svg class="overview-chart" viewBox="0 0 360 160" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
       <path d="M0 40H360M0 80H360M0 120H360M60 0V160M120 0V160M180 0V160M240 0V160M300 0V160"
         stroke="currentColor" opacity=".12" />
       <g fill="currentColor" opacity=".22">
