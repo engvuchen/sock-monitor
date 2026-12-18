@@ -13,7 +13,7 @@ small { font: var(--td-font-body-small); }
 .flat { color: var(--sm-quote-flat); }
 
 .app-frame { height: 100vh; display: flex; flex-direction: column; }
-.topbar, .brand, .topbar nav, .topbar nav button { display: flex; align-items: center; }
+.topbar, .topbar nav, .topbar nav button { display: flex; align-items: center; }
 .topbar {
   flex-shrink: 0;
   z-index: 5;
@@ -24,7 +24,6 @@ small { font: var(--td-font-body-small); }
   border-bottom: 1px solid var(--td-component-stroke);
   white-space: nowrap;
 }
-.brand { gap: var(--td-size-4); font: var(--td-font-title-large); }
 .topbar nav { height: 100%; gap: var(--td-size-8); margin-right: auto; }
 .topbar nav button {
   gap: var(--td-size-4);
@@ -226,7 +225,6 @@ small { font: var(--td-font-body-small); }
   .topbar { gap: var(--td-size-7); }
   .topbar nav { gap: var(--td-size-5); }
   .topbar nav button svg { display: none; }
-  .brand { font: var(--td-font-title-medium); gap: var(--td-size-4); }
   .report-layout { gap: var(--td-size-5); }
   .overview { padding: var(--td-size-6) var(--td-size-7); margin-bottom: var(--td-size-6); }
   .stats { margin-top: var(--td-size-6); }

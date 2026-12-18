@@ -88,7 +88,6 @@ function setPaused(paused: boolean) {
 <template>
   <div class="app-frame">
     <header class="topbar">
-      <div class="brand"><img src="../../assets/icon.png" alt="" width="38" height="38" />Sock Monitor</div>
       <nav aria-label="主导航">
         <button
           v-for="(item, key) in pages" :key="key" type="button"
