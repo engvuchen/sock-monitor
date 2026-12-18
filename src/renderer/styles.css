@@ -119,12 +119,13 @@ small { font: var(--td-font-body-small); }
 .panel-empty { padding-block: var(--td-size-12); }
 
 .report-layout { display: grid; grid-template-columns: var(--sm-timeline-width) minmax(0, 1fr); align-items: start; gap: var(--td-size-6); }
-.report-layout .timeline-card { position: sticky; top: calc(var(--td-size-4) - var(--sm-workspace-top)); }
-.timeline-card .t-card__body { padding: var(--td-size-4); }
+.workspace-content:has(> .report-layout) { container-type: size; }
+.report-layout.timeline-hidden { grid-template-columns: minmax(0, 1fr); }
+/* 100cqh 对应工作区扣除上下内边距后的可用高度。 */
+.report-layout .timeline-card { position: sticky; top: 0; height: 100cqh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.timeline-card .t-card__body { display: flex; flex-direction: column; height: 100%; padding: var(--td-size-4); }
 .timeline-filters { padding: var(--td-size-4); }
 .timeline-list {
-  /* 扣除工作区底部留白、卡片内边距和底边框。 */
-  max-height: calc(var(--available-height) - var(--sm-workspace-bottom) - var(--td-size-4) - 1px);
   overflow-y: auto;
   overscroll-behavior-y: contain;
   padding-right: var(--td-size-2);
@@ -156,6 +157,8 @@ small { font: var(--td-font-body-small); }
 .timeline-state [data-status="pending"] { color: var(--td-text-color-brand); }
 .timeline-state [data-status="failed"] { color: var(--td-warning-color-7); }
 .report-heading { flex-wrap: wrap; }
+.report-title { display: flex; align-items: center; gap: var(--td-size-4); }
+.report-navigation { display: flex; justify-content: space-between; margin-top: var(--td-size-7); }
 .report-identity { min-width: 0; overflow-wrap: anywhere; }
 .report-identity h2 { font: var(--td-font-title-large); }
 .report-badges { flex-wrap: wrap; margin-top: var(--td-size-4); }

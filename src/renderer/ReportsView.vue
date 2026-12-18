@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MarkdownIt from 'markdown-it'
-import { CopyIcon, LightbulbIcon, RefreshIcon } from 'tdesign-icons-vue-next'
+import { CopyIcon, LightbulbIcon, MenuFoldIcon, MenuUnfoldIcon, RefreshIcon } from 'tdesign-icons-vue-next'
 import { Descriptions as TDescriptions, DescriptionsItem as TDescriptionsItem } from 'tdesign-vue-next/es/descriptions'
 import { MessagePlugin } from 'tdesign-vue-next/es/message'
 import { RadioGroup as TRadioGroup } from 'tdesign-vue-next/es/radio'
@@ -23,27 +23,18 @@ const filteredAlerts = computed(() => {
   if (filter.value === 'manual') return alerts.filter((item) => item.kind === 'manual')
   return alerts
 })
-const alert = computed(() => filteredAlerts.value.find((item) => item.id === selected.value) ?? filteredAlerts.value[0])
+const currentIndex = computed(() => Math.max(0, filteredAlerts.value.findIndex((item) => item.id === selected.value)))
+const alert = computed(() => filteredAlerts.value[currentIndex.value])
+const timelineVisible = ref(true)
+const toggleLabel = computed(() => timelineVisible.value ? '隐藏时间线' : '显示时间线')
+const layout = ref<HTMLElement>()
 const linkError = ref('')
 const wideScreen = window.matchMedia('(min-width: 1280px)')
 const detailColumns = ref(wideScreen.matches ? 4 : 2)
-const timelineList = ref<HTMLElement>()
 
-watch(timelineList, (list, _, onCleanup) => {
-  if (!list) return
-  const workspace = list.closest('.workspace-content')!
-  const fitTimeline = () => {
-    const available = workspace.getBoundingClientRect().bottom - list.getBoundingClientRect().top
-    list.style.setProperty('--available-height', `${available}px`)
-  }
-  const observer = new ResizeObserver(fitTimeline)
-  observer.observe(workspace)
-  workspace.addEventListener('scroll', fitTimeline)
-  onCleanup(() => {
-    observer.disconnect()
-    workspace.removeEventListener('scroll', fitTimeline)
-  })
-})
+watch([layout, timelineVisible, () => alert.value?.id], ([root, show]) => {
+  if (show) root?.querySelector('.timeline-item[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
+}, { flush: 'post' })
 
 function resizeDetails(event: MediaQueryListEvent) {
   detailColumns.value = event.matches ? 4 : 2
@@ -75,7 +66,10 @@ const details = computed(() => {
   ]
 })
 
-watch(() => alert.value?.id, () => { linkError.value = '' })
+watch(() => alert.value?.id, () => {
+  linkError.value = ''
+  layout.value?.closest('.workspace-content')?.scrollTo(0, 0)
+})
 const visible = ref(!document.hidden)
 function updateVisibility() { visible.value = !document.hidden }
 onMounted(() => document.addEventListener('visibilitychange', updateVisibility))
@@ -122,14 +116,14 @@ async function followLink(event: MouseEvent) {
   <t-card v-if="!alerts.length">
     <t-empty class="panel-empty" title="暂无异动记录" description="触发预警或发起调研后，可在这里查看行情快照和调研报告。" />
   </t-card>
-  <div v-else class="report-layout">
-    <t-card class="timeline-card" header-bordered>
+  <div v-else ref="layout" class="report-layout" :class="{ 'timeline-hidden': !timelineVisible }">
+    <t-card v-show="timelineVisible" class="timeline-card" header-bordered>
       <template #title><h2>异动时间线</h2></template>
       <template #actions><span class="muted">{{ filteredAlerts.length }} 条</span></template>
       <div class="timeline-filters">
         <t-radio-group v-model="filter" :options="filters" theme="button" variant="default-filled" size="small" aria-label="筛选异动时间线" />
       </div>
-      <div v-if="filteredAlerts.length" ref="timelineList" class="timeline-list narrow-scrollbar">
+      <div v-if="filteredAlerts.length" class="timeline-list narrow-scrollbar">
         <button
           v-for="item in filteredAlerts" :key="item.id" class="timeline-item" type="button"
           :aria-pressed="alert?.id === item.id" @click="selected = item.id"
@@ -152,7 +146,15 @@ async function followLink(event: MouseEvent) {
       <template #header>
         <div class="card-heading report-heading">
           <div class="report-identity">
-            <h2>{{ alert.quote.name }}</h2>
+            <div class="report-title">
+              <t-button
+                size="small" shape="square" variant="outline" :title="toggleLabel" :aria-label="toggleLabel"
+                :aria-expanded="timelineVisible" @click="timelineVisible = !timelineVisible"
+              >
+                <template #icon><MenuFoldIcon v-if="timelineVisible" /><MenuUnfoldIcon v-else /></template>
+              </t-button>
+              <h2>{{ alert.quote.name }}</h2>
+            </div>
             <p class="muted">{{ alert.quote.symbol }} · {{ displayTime(alert.quote.timestamp) }} · {{ ALERT_LABELS[alert.kind] }}</p>
             <div class="report-badges">
               <t-tag v-if="alert.simulated" variant="outline" size="small">模拟</t-tag>
@@ -207,6 +209,10 @@ async function followLink(event: MouseEvent) {
         <t-alert v-if="linkError" class="form-notice" theme="error" :message="linkError" />
         <div v-if="rendered" class="markdown" @click="followLink" @auxclick.middle="followLink" v-html="rendered" />
       </section>
+      <nav class="report-navigation" aria-label="切换调研报告">
+        <t-button variant="outline" :disabled="currentIndex === 0" @click="selected = filteredAlerts[currentIndex - 1].id">上一篇</t-button>
+        <t-button variant="outline" :disabled="currentIndex === filteredAlerts.length - 1" @click="selected = filteredAlerts[currentIndex + 1].id">下一篇</t-button>
+      </nav>
     </t-card>
     <t-card v-else>
       <t-empty class="panel-empty" title="暂无调研报告" :description="filter === 'all' ? '触发预警后，行情快照和调研报告会显示在这里。' : '切换筛选可查看其他调研记录。'" />
