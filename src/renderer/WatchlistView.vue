@@ -160,11 +160,11 @@ function research(stockSymbol: string) {
         <small class="cell-meta number">{{ displayNumber(row.quote?.low) }}</small>
       </template>
       <template #trend="{ row }: { row: WatchlistRow }">
-        <small class="cell-meta">{{ row.trend?.tradingDay ?? '未建立' }}</small>
         <small v-for="step in row.steps" :key="step.label" class="cell-meta">
-          {{ step.label }} {{ step.value }}% · {{ displayNumber(step.anchor) }}
+          {{ step.label }} {{ step.value }}% · <strong class="number">{{ displayNumber(step.anchor) }}</strong>
           <span v-if="step.change !== undefined" class="number" :class="moveClass(step.change)">{{ displayPercent(step.change) }}</span>
         </small>
+        <small class="cell-meta number">{{ row.trend?.tradingDay ?? '未建立' }}</small>
         <t-tag v-if="row.trend?.dailyDropTriggered || row.trend?.dailyRiseTriggered" class="trend-tag" theme="primary" variant="light" size="small">已触发昨收阈值</t-tag>
       </template>
       <template #actions="{ row }: { row: WatchlistRow }">
