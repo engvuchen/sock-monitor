@@ -14,7 +14,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   manualCookie: '',
   rules: { dailyDropThreshold: 2, dailyRiseThreshold: 2, stepDown: 2, stepUp: 2, drawdown: null, rebound: 2, cooldownMinutes: 5 },
   ai: {
-    mode: 'sdk_cli', cliCommand: 'agy',
+    mode: 'codex', cliCommand: 'agy',
     cliArgs: ['--model', 'gemini-helium-medium', '--print', '{prompt}'],
     address: '', csrfToken: '', model: '', projectId: '', getConversation: true,
     timeoutSeconds: 300, systemInstruction: '',

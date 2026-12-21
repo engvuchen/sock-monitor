@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { execFile } from 'node:child_process'
 import { Antigravity, buildResearchPrompt } from '../src/main/antigravity'
 import { DEFAULT_SETTINGS } from '../src/shared/settings'
 import type { AlertEvent } from '../src/shared/types'
+
+vi.mock('node:child_process', () => ({ execFile: vi.fn() }))
 
 const settings = { ...DEFAULT_SETTINGS.ai, mode: 'conversation_api' as const, model: 'test-model', projectId: 'test-project' }
 const timestamp = Date.parse('2026-12-04T02:30:00Z')
@@ -16,6 +19,20 @@ const alert: AlertEvent = {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('Antigravity', () => {
+  it('默认通过标准输入调用 Codex 中等推理，使用只读沙箱和实时搜索', async () => {
+    const end = vi.fn()
+    vi.mocked(execFile).mockImplementationOnce((_file, _args, _options, callback) => {
+      callback!(null, '调研结果', '')
+      return { stdin: { on: vi.fn(), end } } as unknown as ReturnType<typeof execFile>
+    })
+    const ai = new Antigravity('.', fetch, noComparison)
+    expect(await ai.research(alert, DEFAULT_SETTINGS.ai)).toEqual({ status: 'completed', markdown: '调研结果' })
+    expect(execFile).toHaveBeenCalledWith('codex.exe', expect.arrayContaining([
+      '--search', 'exec', '--sandbox', 'read-only', '--model', 'gpt-6.3-astra', 'model_reasoning_effort=medium', '-',
+    ]), expect.objectContaining({ timeout: 300000 }), expect.any(Function))
+    expect(end).toHaveBeenCalledWith(expect.stringContaining('SH601138'), 'utf8')
+  })
+
   it('报告 Prompt 包含市场快照、锚点和趋势上下文', () => {
     const prompt = buildResearchPrompt(alert)
     for (const text of ['SH601138', '2026-12-04T02:30:00.000Z', '持续下探', '参考价 98', '锚点 96.04', '较昨收 -3.96%', '相对参考价变化 -2.00%', '来源链接', '以行情时间为截止点', '无法联网']) expect(prompt).toContain(text)

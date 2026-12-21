@@ -33,6 +33,14 @@ export class Store {
       rules: { ...DEFAULT_SETTINGS.rules, ...migrateRules(saved.settings?.rules ?? {}) },
       ai: { ...DEFAULT_SETTINGS.ai, ...saved.settings?.ai },
     }
+    // 仅迁移旧版随附的 agy 配置，用户改过的模型、参数和超时保持原样。
+    const { ai } = settings
+    if (ai.mode === 'sdk_cli' && ai.cliCommand === 'agy' && ai.timeoutSeconds === 120 &&
+      JSON.stringify(ai.cliArgs) === '["--mode","auto","--model","gemini-helium-medium","--print","{prompt}"]') {
+      ai.mode = DEFAULT_SETTINGS.ai.mode
+      ai.cliArgs = DEFAULT_SETTINGS.ai.cliArgs
+      ai.timeoutSeconds = DEFAULT_SETTINGS.ai.timeoutSeconds
+    }
     validateSettings(settings)
     this.data = { stocks: [], alerts: [], trends: {}, paused: false, ...saved, settings }
     for (const stock of this.data.stocks) {

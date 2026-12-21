@@ -198,7 +198,7 @@ async function followLink(event: MouseEvent) {
         </div>
         <div v-if="alert.report.status === 'pending'" class="report-pending" role="status">
           <t-loading loading size="small" />
-          <span>正在等待 Antigravity 返回结果…</span>
+          <span>正在等待 AI 返回调研结果…</span>
         </div>
         <div v-if="alert.report.conversationId" class="conversation">
           <p>会话 ID <code>{{ alert.report.conversationId }}</code></p>

@@ -45,6 +45,17 @@ const test = it.extend<{ monitor: ReturnType<typeof setup> }>({
 
 afterEach(() => vi.useRealTimers())
 
+test('升级旧 agy 默认配置到 Codex，保留自定义 CLI 参数', ({ monitor }) => {
+  const file = join(monitor.directory, 'monitor.json')
+  const ai = { mode: 'sdk_cli', cliCommand: 'agy', timeoutSeconds: 120,
+    cliArgs: ['--mode', 'auto', '--model', 'gemini-helium-medium', '--print', '{prompt}'] }
+  writeFileSync(file, JSON.stringify({ settings: { ai } }))
+  expect(new Store(file).current.settings.ai).toMatchObject({ mode: 'codex', timeoutSeconds: 300 })
+  ai.cliArgs[3] = 'custom'
+  writeFileSync(file, JSON.stringify({ settings: { ai } }))
+  expect(new Store(file).current.settings.ai).toMatchObject(ai)
+})
+
 test('周末首次收到周五行情只展示报价，不写入趋势或发起调研', async ({ monitor }) => {
   const { service, research, notify } = monitor
   vi.setSystemTime(quote.timestamp + 86_400_000)

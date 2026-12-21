@@ -84,7 +84,7 @@ export class Antigravity {
         return { ok: true, message: `已连接本地语言服务，测试会话 ID 为 ${id}。` }
       }
       await this.cli(settings, '这是连接测试。请只回复“连接正常”。')
-      return { ok: true, message: 'agy 已执行测试请求并返回回复。' }
+      return { ok: true, message: settings.mode === 'codex' ? 'Codex 已返回测试回复。' : 'agy 已执行测试请求并返回回复。' }
     } catch (error) {
       return { ok: false, message: messageOf(error) }
     }
@@ -92,7 +92,7 @@ export class Antigravity {
 
   async research(alert: AlertEvent, settings: AiSettings): Promise<AiReport> {
     const prompt = buildResearchPrompt(alert, alert.simulated ? '' : await this.compare(alert.quote))
-    if (settings.mode === 'sdk_cli') {
+    if (settings.mode !== 'conversation_api') {
       const markdown = await this.cli(settings, prompt)
       return { status: 'completed', markdown }
     }
@@ -116,6 +116,12 @@ export class Antigravity {
 
   private cli(settings: AiSettings, prompt: string) {
     const input = `${this.system(settings)}\n\n${prompt}`
+    if (settings.mode === 'codex') {
+      return this.run('codex.exe', [
+        '--search', 'exec', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check',
+        '--sandbox', 'read-only', '--model', 'gpt-6.3-astra', '-c', 'model_reasoning_effort=medium', '-',
+      ], input, settings)
+    }
     const inline = settings.cliArgs.some((arg) => arg.includes('{prompt}'))
     const args = settings.cliArgs.map((arg) => arg.replaceAll('{prompt}', input))
     let command = settings.cliCommand.trim()
@@ -140,7 +146,7 @@ export class Antigravity {
         timeout: settings.timeoutSeconds * 1000, maxBuffer: 2 * 1024 * 1024,
       }, (error, stdout, stderr) => {
         if (error) {
-          if (error.code === 'ENOENT') reject(new Error(`找不到 ${command}。请安装 Antigravity CLI，并填写可执行文件完整路径或检查 PATH。`))
+          if (error.code === 'ENOENT') reject(new Error(`找不到 ${command}。请安装对应 CLI 并检查 PATH。`))
           else if (error.killed) reject(new Error(`AI 执行超时，请检查服务或调高超时。${stderr.trim().slice(0, 600)}`))
           else reject(new Error(`AI 执行失败。${stderr.trim().slice(0, 1200) || `退出状态 ${error.code ?? error.signal ?? '未知'}。`}`))
         } else if (!stdout.trim()) {

@@ -50,7 +50,7 @@ const groups = [
   { id: 'monitor', title: '监控与通知', icon: NotificationIcon },
   { id: 'tray', title: '托盘与快捷盯盘', icon: DesktopIcon },
   { id: 'rules', title: '默认预警规则', icon: ActivityIcon },
-  { id: 'connection', title: 'Antigravity 连接', icon: LinkIcon },
+  { id: 'connection', title: 'AI 调研连接', icon: LinkIcon },
 ]
 const traySwitches = [
   { key: 'trayTooltip', title: '悬停显示行情', help: '鼠标停在托盘图标上时显示行情摘要。' },
@@ -260,6 +260,7 @@ async function test() {
           <div class="setting-row">
             <div><label for="ai-mode">连接模式</label><small>选择获取报告或创建会话。</small></div>
             <t-select id="ai-mode" v-model="ai.mode">
+              <t-option value="codex" label="Codex CLI · Astra 中等推理" />
               <t-option value="sdk_cli" label="agy CLI · 获取调研报告" />
               <t-option value="conversation_api" label="会话 API · 创建调研会话" />
             </t-select>
@@ -289,6 +290,9 @@ async function test() {
             </div>
           </template>
 
+          <div v-else-if="ai.mode === 'codex'" class="setting-row">
+            <div>GPT-6.3-Astra · 中等推理<small>使用只读模式和实时搜索。请确保 PATH 中有 codex.exe，并已运行 codex login。</small></div>
+          </div>
           <template v-else>
             <div class="setting-row">
               <div><label for="ai-address">本地语言服务地址</label><small>留空时读取 ANTIGRAVITY_LS_ADDRESS。</small></div>

@@ -75,7 +75,7 @@ export interface AiReport {
 }
 
 export interface AiSettings {
-  mode: 'sdk_cli' | 'conversation_api'
+  mode: 'codex' | 'sdk_cli' | 'conversation_api'
   cliCommand: string
   cliArgs: string[]
   address: string
