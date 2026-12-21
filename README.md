@@ -1,10 +1,12 @@
 # Sock Monitor
 
-面向 Windows 10/11 x64 的股票异动监控桌面客户端（Electron + Vue 3 + TDesign）。行情来自雪球，预警默认交由本机 **Antigravity CLI（`agy`）** 自动调研原因并发送 Windows 原生通知。
+面向 Windows 10/11 x64 的股票异动监控桌面客户端（Electron + Vue 3 + TDesign）。监控行情来自雪球，预警默认交由本机 **Codex CLI** 调研原因，客户端发送 Windows 原生通知。
 
-## 运行前提（目标机器需安装 `agy`）
+## 运行前提
 
-客户端默认使用 **Antigravity CLI（`agy`）** 进行股价异动调研，**使用本客户端的 Windows 机器需要先安装 `agy`**：
+默认模式需要可从 PATH 调用的 `codex.exe`。在 PowerShell 运行 `codex.exe --version` 确认路径可用，运行 `codex.exe login` 登录。账号需能使用 `gpt-6.3-astra`。
+
+如选择 **Antigravity CLI（`agy`）**，可按以下步骤安装。
 
 ```powershell
 # Windows PowerShell 安装官方 Antigravity CLI
@@ -49,17 +51,21 @@ npm start
 - 可选择关注股并切换为涨跌幅图标。红涨绿跌，小于 10% 时保留一位小数，较大数值取整，超过两位显示 99+。悬停查看前三只行情，点击面板中的股票可定位到自选列表并发起调研。
 - 点击原生通知可打开对应调研。关闭窗口默认隐藏到托盘，可从托盘打开、暂停、刷新或退出。设置、自选股、趋势和历史储存在 Electron `userData` 目录的 `monitor.json`。
 
-## Antigravity 连接模式
+## AI 调研连接
 
-### 1. agy CLI（默认，推荐）
+在「系统设置 → AI 调研连接」选择模式。沪深标的调研按快照北京时间从腾讯财经读取五日分时，比较沪深 300 和最多四个历史交易日的同分钟累计量。沪深 A 股另向东方财富查询行业营收对比名单，选取最多三只同行。请求仅传证券代码，不携带雪球 Cookie。数据缺失时跳过对应比较，模拟记录不查询。快照和可用对比数据会随提示词交给所选调研服务。
 
-客户端默认使用本机 **Antigravity CLI（`agy`）**。
+### 1. Codex CLI（默认）
+
+调用 `codex.exe`，使用 GPT-6.3-Astra 中等推理、实时搜索、只读沙箱和临时会话，跳过用户配置文件，通过标准输入传入提示词。默认超时 300 秒。点击「测试连接」会发出真实请求。旧版使用 `agy --mode auto --model gemini-helium-medium --print {prompt}` 且超时 120 秒的默认连接会升级为此模式。
+
+### 2. agy CLI
 
 - 需先在目标机器安装 `agy`（见上方「运行前提」），可执行文件默认填写 `agy`（会自动回退探测 `%LOCALAPPDATA%\agy\bin\agy.exe`）。
 - 默认参数模板为 `["--model","gemini-helium-medium","--print","{prompt}"]`。含 `{prompt}` 的参数会替换为完整调研提示词；省略 `{prompt}` 时通过 stdin 传入。
 - 在「系统设置」点击 **测试连接** 会发送一条真实测试提示验证链路。[CLI 无交互模式](https://antigravity.google/docs/cli/headless/)
 
-### 2. 会话 API（可选）
+### 3. 会话 API（可选）
 
 选择 **会话 API** 后，填写已知本地语言服务地址和 CSRF Token，或设置 `ANTIGRAVITY_LS_ADDRESS`、`ANTIGRAVITY_CSRF_TOKEN` 并重新启动客户端。设置页的非空值优先，支持 `localhost`、`127.0.0.1` 和 `[::1]`。模型和可选项目 ID 使用本地服务接受的值。
 
