@@ -56,7 +56,7 @@ npm start
 客户端默认使用本机 **Antigravity CLI（`agy`）**。
 
 - 需先在目标机器安装 `agy`（见上方「运行前提」），可执行文件默认填写 `agy`（会自动回退探测 `%LOCALAPPDATA%\agy\bin\agy.exe`）。
-- 默认参数模板为 `["--mode","auto","--model","gemini-helium-medium","--print","{prompt}"]`。含 `{prompt}` 的参数会替换为完整调研提示词；省略 `{prompt}` 时通过 stdin 传入。
+- 默认参数模板为 `["--model","gemini-helium-medium","--print","{prompt}"]`。含 `{prompt}` 的参数会替换为完整调研提示词；省略 `{prompt}` 时通过 stdin 传入。
 - 在「系统设置」点击 **测试连接** 会发送一条真实测试提示验证链路。[CLI 无交互模式](https://antigravity.google/docs/cli/headless/)
 
 ### 2. 会话 API（可选）

@@ -313,7 +313,14 @@ small { font: var(--td-font-body-small); }
 }
 @media (max-width: 960px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); }
-  .settings-nav { top: 0; flex-direction: row; overflow-x: auto; padding: var(--td-size-3); }
+  .settings-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: var(--td-size-3);
+    /* 吸顶时用页面底色遮住留白和圆角处的滚动内容。 */
+    box-shadow: 0 calc(-1 * var(--td-size-4)) 0 var(--sm-workspace-top) var(--td-bg-color-page);
+  }
+  .settings-content { isolation: isolate; }
   .settings-content > .t-card { scroll-margin-top: calc(var(--td-size-15) + var(--td-size-6)); }
 }
 @media (max-width: 600px) {
