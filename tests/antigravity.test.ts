@@ -5,6 +5,7 @@ import type { AlertEvent } from '../src/shared/types'
 
 const settings = { ...DEFAULT_SETTINGS.ai, mode: 'conversation_api' as const, model: 'test-model', projectId: 'test-project' }
 const timestamp = Date.parse('2026-12-04T02:30:00Z')
+const noComparison = async () => ''
 const alert: AlertEvent = {
   id: 'test', kind: 'step_down', changePercent: -2, threshold: -2, referencePrice: 98,
   createdAt: timestamp, report: { status: 'pending' },
@@ -24,7 +25,7 @@ describe('Antigravity', () => {
     const prompt = buildResearchPrompt({ ...alert, simulated: true })
     expect(prompt).toContain('【模拟异动】')
     expect(prompt).toContain('仅用测试数据')
-    expect(prompt).not.toContain('优先查公司和交易所公告')
+    expect(prompt).not.toContain('主动联网')
   })
 
   it('手动调研不描述阈值触发', () => {
@@ -47,7 +48,7 @@ describe('Antigravity', () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ conversationId: 'test-conversation' }))
       .mockResolvedValueOnce(Response.json({ conversation: { status: 'RUNNING', summary: '正在核查' } }))
-    const ai = new Antigravity('.', fetcher)
+    const ai = new Antigravity('.', fetcher, async () => '同行分时样本')
     const result = await ai.research(alert, { ...settings, address: 'http://127.0.0.1:9300' })
     expect(result).toEqual({ status: 'submitted', conversationId: 'test-conversation', conversationStatus: 'RUNNING', markdown: '正在核查' })
     const [url, init] = fetcher.mock.calls[0]
@@ -55,6 +56,9 @@ describe('Antigravity', () => {
     expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', 'x-antigravity-csrf-token': 'test-env-token' } })
     expect(JSON.parse(init?.body as string)).toEqual({ title: 'SH601138 持续下探', projectId: 'test-project', model: 'test-model', tags: ['stock-monitor'], prompt: [{ text: expect.stringContaining('工业富联') }] })
     expect(fetcher.mock.calls[1][0]).toBe('http://127.0.0.1:9300/product.v1.ConversationService/GetConversation')
+    expect(init?.body).toContain('同行分时样本')
+    expect(init?.body).toContain('上一交易日收盘')
+    expect(init?.body).toContain('券商研报')
     expect(JSON.parse(fetcher.mock.calls[1][1]?.body as string)).toEqual({ conversationId: 'test-conversation' })
     expect(fetcher).toHaveBeenCalledTimes(2)
   })
@@ -78,7 +82,7 @@ describe('Antigravity', () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ conversation: { id: 'conv-state' } }))
       .mockResolvedValueOnce(Response.json({ id: 'conv-state', state: { runState: 'RUN_STATE_RUNNING', summary: '算力板块共振下探' } }))
-    const ai = new Antigravity('.', fetcher)
+    const ai = new Antigravity('.', fetcher, noComparison)
     const result = await ai.research(alert, { ...settings, address: '127.0.0.1:9200', csrfToken: 'test-token', model: '', projectId: '' })
     expect(result).toEqual({ status: 'submitted', conversationId: 'conv-state', conversationStatus: 'RUN_STATE_RUNNING', markdown: '算力板块共振下探' })
     const body = JSON.parse(fetcher.mock.calls[0][1]?.body as string) as Record<string, unknown>
@@ -88,10 +92,12 @@ describe('Antigravity', () => {
 
   it('查询失败后仍保留已创建会话的 ID', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ id: 'test-conversation' })).mockRejectedValueOnce(new Error('connection closed'))
-    const ai = new Antigravity('.', fetcher)
-    await expect(ai.research(alert, { ...settings, address: 'localhost:9200', csrfToken: 'test-token' })).resolves.toMatchObject({
+    const compare = vi.fn(noComparison)
+    const ai = new Antigravity('.', fetcher, compare)
+    await expect(ai.research({ ...alert, simulated: true }, { ...settings, address: 'localhost:9200', csrfToken: 'test-token' })).resolves.toMatchObject({
       status: 'submitted', conversationId: 'test-conversation', error: expect.stringContaining('会话已创建'),
     })
+    expect(compare).not.toHaveBeenCalled()
     expect(fetcher).toHaveBeenCalledTimes(2)
   })
 })
