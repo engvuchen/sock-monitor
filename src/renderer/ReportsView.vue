@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MarkdownIt from 'markdown-it'
-import { CopyIcon, LightbulbIcon, MenuFoldIcon, MenuUnfoldIcon, RefreshIcon } from 'tdesign-icons-vue-next'
+import { CopyIcon, LightbulbIcon, RefreshIcon } from 'tdesign-icons-vue-next'
 import { Descriptions as TDescriptions, DescriptionsItem as TDescriptionsItem } from 'tdesign-vue-next/es/descriptions'
 import { MessagePlugin } from 'tdesign-vue-next/es/message'
 import { RadioGroup as TRadioGroup } from 'tdesign-vue-next/es/radio'
+import { Tooltip as TTooltip } from 'tdesign-vue-next/es/tooltip'
 import { Space as TSpace } from 'tdesign-vue-next/es/space'
 import { ALERT_LABELS, type AiReport, type AlertEvent } from '../shared/types'
 import { displayNumber, displayPercent, displayTime, errorText, isLiveAlert, moveClass } from './format'
@@ -25,15 +26,15 @@ const filteredAlerts = computed(() => {
 })
 const currentIndex = computed(() => Math.max(0, filteredAlerts.value.findIndex((item) => item.id === selected.value)))
 const alert = computed(() => filteredAlerts.value[currentIndex.value])
-const timelineVisible = ref(true)
-const toggleLabel = computed(() => timelineVisible.value ? '隐藏时间线' : '显示时间线')
+const timelineExpanded = ref(true)
+const toggleLabel = computed(() => timelineExpanded.value ? '收起时间线' : '展开时间线')
 const layout = ref<HTMLElement>()
 const linkError = ref('')
 const wideScreen = window.matchMedia('(min-width: 1280px)')
 const detailColumns = ref(wideScreen.matches ? 4 : 2)
 
-watch([layout, timelineVisible, () => alert.value?.id], ([root, show]) => {
-  if (show) root?.querySelector('.timeline-item[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
+watch([layout, timelineExpanded, () => alert.value?.id], ([root]) => {
+  root?.querySelector('.timeline-item[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
 }, { flush: 'post' })
 
 function resizeDetails(event: MediaQueryListEvent) {
@@ -116,45 +117,79 @@ async function followLink(event: MouseEvent) {
   <t-card v-if="!alerts.length">
     <t-empty class="panel-empty" title="暂无异动记录" description="触发预警或发起调研后，可在这里查看行情快照和调研报告。" />
   </t-card>
-  <div v-else ref="layout" class="report-layout" :class="{ 'timeline-hidden': !timelineVisible }">
-    <t-card v-show="timelineVisible" class="timeline-card" header-bordered>
-      <template #title><h2>异动时间线</h2></template>
-      <template #actions><span class="muted">{{ filteredAlerts.length }} 条</span></template>
-      <div class="timeline-filters">
+  <div v-else ref="layout" class="report-layout" :class="{ 'timeline-collapsed': !timelineExpanded }">
+    <t-card class="timeline-card" header-bordered>
+      <template #header>
+        <div class="card-heading timeline-heading">
+          <h2 v-if="timelineExpanded">异动时间线</h2>
+          <span v-if="timelineExpanded" class="muted">{{ filteredAlerts.length }} 条</span>
+          <t-button
+            size="small" shape="square" variant="text" :title="toggleLabel" :aria-label="toggleLabel"
+            :aria-expanded="timelineExpanded" @click="timelineExpanded = !timelineExpanded"
+          >
+            <template #icon>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="3" width="20" height="18" rx="3" />
+                <path d="M9 3v18" />
+                <path :d="timelineExpanded ? 'M17 9l-3 3 3 3' : 'M14 9l3 3-3 3'" />
+              </svg>
+            </template>
+          </t-button>
+        </div>
+      </template>
+      <div v-if="timelineExpanded" class="timeline-filters">
         <t-radio-group v-model="filter" :options="filters" theme="button" variant="default-filled" size="small" aria-label="筛选异动时间线" />
       </div>
       <div v-if="filteredAlerts.length" class="timeline-list narrow-scrollbar">
-        <button
-          v-for="item in filteredAlerts" :key="item.id" class="timeline-item" type="button"
-          :aria-pressed="alert?.id === item.id" @click="selected = item.id"
-        >
-          <span class="timeline-info">
-            <strong><span v-if="item.unread" class="up">● </span>{{ item.quote.name }}</strong>
-            <small>{{ item.simulated ? '模拟 · ' : '' }}{{ ALERT_LABELS[item.kind] }}</small>
-            <time>{{ displayTime(item.createdAt) }}</time>
-          </span>
-          <span class="timeline-state">
-            <strong class="number" :class="moveClass(item.changePercent)">{{ displayPercent(item.changePercent) }}</strong>
-            <small class="muted" :data-status="item.report.status">{{ statuses[item.report.status].text }}</small>
-          </span>
-        </button>
+        <template v-for="item in filteredAlerts" :key="item.id">
+          <t-tooltip v-if="!timelineExpanded" placement="right" theme="light">
+            <template #content>
+              <div class="timeline-tip">
+                <strong>{{ item.quote.name }} · {{ item.quote.symbol }}</strong>
+                <span>{{ item.simulated ? '模拟 · ' : '' }}{{ ALERT_LABELS[item.kind] }}
+                  <b :class="moveClass(item.changePercent)">{{ displayPercent(item.changePercent) }}</b>
+                </span>
+                <span>触发价 {{ displayNumber(item.quote.current) }} · 较昨收 {{ displayPercent(item.quote.percent) }}</span>
+                <small>{{ displayTime(item.createdAt) }} · {{ statuses[item.report.status].text }}</small>
+              </div>
+            </template>
+            <button
+              class="timeline-item" type="button" :aria-pressed="alert?.id === item.id" @click="selected = item.id"
+              :aria-label="[item.quote.name, item.quote.symbol, ALERT_LABELS[item.kind], displayPercent(item.changePercent), displayTime(item.createdAt)].join(' ')"
+            >
+              <svg width="12" height="10" viewBox="0 0 12 10" fill="currentColor" :class="moveClass(item.changePercent)" aria-hidden="true">
+                <path v-if="item.changePercent > 0" d="M6 0L12 10H0Z" />
+                <path v-else-if="item.changePercent < 0" d="M0 0H12L6 10Z" />
+                <path v-else d="M0 4H12V6H0Z" />
+              </svg>
+              <span v-if="item.unread" class="timeline-unread" aria-label="未读" />
+            </button>
+          </t-tooltip>
+          <button
+            v-else class="timeline-item" type="button"
+            :aria-pressed="alert?.id === item.id" @click="selected = item.id"
+          >
+            <span class="timeline-info">
+              <strong><span v-if="item.unread" class="up">● </span>{{ item.quote.name }}</strong>
+              <small>{{ item.simulated ? '模拟 · ' : '' }}{{ ALERT_LABELS[item.kind] }}</small>
+              <time>{{ displayTime(item.createdAt) }}</time>
+            </span>
+            <span class="timeline-state">
+              <strong class="number" :class="moveClass(item.changePercent)">{{ displayPercent(item.changePercent) }}</strong>
+              <small class="muted" :data-status="item.report.status">{{ statuses[item.report.status].text }}</small>
+            </span>
+          </button>
+        </template>
       </div>
-      <t-empty v-else class="panel-empty" :description="filter === 'all' ? '暂无异动记录' : '当前筛选下暂无记录'" />
+      <t-empty v-else-if="timelineExpanded" class="panel-empty" :description="filter === 'all' ? '暂无异动记录' : '当前筛选下暂无记录'" />
     </t-card>
 
     <t-card v-if="alert" class="report-card" header-bordered>
       <template #header>
         <div class="card-heading report-heading">
           <div class="report-identity">
-            <div class="report-title">
-              <t-button
-                size="small" shape="square" variant="outline" :title="toggleLabel" :aria-label="toggleLabel"
-                :aria-expanded="timelineVisible" @click="timelineVisible = !timelineVisible"
-              >
-                <template #icon><MenuFoldIcon v-if="timelineVisible" /><MenuUnfoldIcon v-else /></template>
-              </t-button>
-              <h2>{{ alert.quote.name }}</h2>
-            </div>
+            <h2>{{ alert.quote.name }}</h2>
             <p class="muted">{{ alert.quote.symbol }} · {{ displayTime(alert.quote.timestamp) }} · {{ ALERT_LABELS[alert.kind] }}</p>
             <div class="report-badges">
               <t-tag v-if="alert.simulated" variant="outline" size="small">模拟</t-tag>
