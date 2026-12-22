@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync, statSync } from 'node:fs'
+import { delimiter, isAbsolute, join } from 'node:path'
 import type { AiReport, AiSettings, AlertEvent, ConnectionResult } from '../shared/types'
 import { ALERT_LABELS } from '../shared/types'
 import { validateAi } from '../shared/settings'
@@ -43,6 +43,41 @@ export function buildResearchPrompt(alert: AlertEvent, comparison = '') {
     ]),
     '依次使用“结论”“事实与依据”“待验证事项”三个二级标题。结论限一两句，正文只列关键数据和证据缺口。',
   ].filter(Boolean).join('\n\n')
+}
+
+function codexCommand(): [string, ...string[]] {
+  const dirs = (process.env.PATH ?? '').split(delimiter).filter(isAbsolute)
+  // 按 npm 的 Windows 启动脚本选择 Node，直接执行 JS 入口，避免通过 shell 调用 codex.cmd。
+  for (const dir of dirs) {
+    if (!existsSync(join(dir, 'codex.cmd'))) continue
+    const entry = join(dir, 'node_modules', '@openai', 'codex', 'bin', 'codex.js')
+    if (!existsSync(entry)) continue
+    const node = [dir, ...dirs].map(path => join(path, 'node.exe')).find(existsSync)
+    if (node) return [node, entry]
+  }
+
+  const name = 'codex.exe'
+  for (const dir of dirs) {
+    const file = join(dir, name)
+    if (existsSync(file)) return [file]
+  }
+
+  // 桌面版按版本分目录安装，资源管理器启动的进程通常没有这些 PATH 条目。
+  const local = process.env.LOCALAPPDATA
+  if (local) {
+    const bin = join(local, 'OpenAI', 'Codex', 'bin')
+    if (existsSync(bin)) {
+      const candidates = readdirSync(bin, { withFileTypes: true })
+        .filter(entry => entry.isDirectory())
+        .map(entry => join(bin, entry.name, name))
+        .flatMap(file => {
+          const stat = statSync(file, { throwIfNoEntry: false })
+          return stat?.isFile() ? [{ file, modified: stat.mtimeMs }] : []
+        })
+      if (candidates.length) return [candidates.sort((a, b) => b.modified - a.modified)[0].file]
+    }
+  }
+  throw new Error('未找到 Codex CLI。请检查 npm 全局安装目录和 Node.js 是否在 PATH 中，或安装 Codex 桌面版后重启客户端。')
 }
 
 function localEndpoint(settings: AiSettings) {
@@ -117,7 +152,9 @@ export class Antigravity {
   private cli(settings: AiSettings, prompt: string) {
     const input = `${this.system(settings)}\n\n${prompt}`
     if (settings.mode === 'codex') {
-      return this.run('codex.exe', [
+      const [command, ...prefix] = codexCommand()
+      return this.run(command, [
+        ...prefix,
         '--search', 'exec', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check',
         '--sandbox', 'read-only', '--model', 'gpt-6.3-astra', '-c', 'model_reasoning_effort=medium', '-',
       ], input, settings)

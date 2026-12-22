@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { execFile } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
 import { Antigravity, buildResearchPrompt } from '../src/main/antigravity'
 import { DEFAULT_SETTINGS } from '../src/shared/settings'
 import type { AlertEvent } from '../src/shared/types'
@@ -19,7 +22,28 @@ const alert: AlertEvent = {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('Antigravity', () => {
-  it('默认通过标准输入调用 Codex 中等推理，使用只读沙箱和实时搜索', async () => {
+  it.for(['npm', 'npm-separate-node', 'exe', 'desktop'] as const)('按 npm、独立程序、桌面版顺序选择 Codex（%s）', async (mode, { onTestFinished }) => {
+    const local = mkdtempSync(join(tmpdir(), 'sock-codex-'))
+    onTestFinished(() => rmSync(local, { recursive: true }))
+    const bin = join(local, 'OpenAI', 'Codex', 'bin')
+    for (const version of ['old', 'current', 'tools']) mkdirSync(join(bin, version), { recursive: true })
+    const old = join(bin, 'old', 'codex.exe')
+    const current = join(bin, 'current', 'codex.exe')
+    writeFileSync(old, '')
+    utimesSync(old, 1, 1)
+    writeFileSync(current, '')
+    vi.stubEnv('LOCALAPPDATA', local)
+    const npm = join(local, 'npm prefix')
+    const entryDir = join(npm, 'node_modules', '@openai', 'codex', 'bin')
+    mkdirSync(entryDir, { recursive: true })
+    const entry = join(entryDir, 'codex.js')
+    const node = join(local, 'node.exe')
+    writeFileSync(node, '')
+    writeFileSync(join(npm, 'codex.cmd'), '')
+    const useNpm = mode.startsWith('npm')
+    if (useNpm) writeFileSync(entry, '')
+    if (mode === 'npm') writeFileSync(join(npm, 'node.exe'), '')
+    vi.stubEnv('PATH', [join(bin, mode === 'desktop' ? 'tools' : 'old'), local, npm].join(delimiter))
     const end = vi.fn()
     vi.mocked(execFile).mockImplementationOnce((_file, _args, _options, callback) => {
       callback!(null, '调研结果', '')
@@ -27,9 +51,12 @@ describe('Antigravity', () => {
     })
     const ai = new Antigravity('.', fetch, noComparison)
     expect(await ai.research(alert, DEFAULT_SETTINGS.ai)).toEqual({ status: 'completed', markdown: '调研结果' })
-    expect(execFile).toHaveBeenCalledWith('codex.exe', expect.arrayContaining([
-      '--search', 'exec', '--sandbox', 'read-only', '--model', 'gpt-6.3-astra', 'model_reasoning_effort=medium', '-',
-    ]), expect.objectContaining({ timeout: 300000 }), expect.any(Function))
+    const commands = { npm: join(npm, 'node.exe'), 'npm-separate-node': node, exe: old, desktop: current }
+    expect(execFile).toHaveBeenLastCalledWith(commands[mode], [
+      ...(useNpm ? [entry] : []),
+      '--search', 'exec', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check',
+      '--sandbox', 'read-only', '--model', 'gpt-6.3-astra', '-c', 'model_reasoning_effort=medium', '-',
+    ], expect.objectContaining({ timeout: 300000 }), expect.any(Function))
     expect(end).toHaveBeenCalledWith(expect.stringContaining('SH601138'), 'utf8')
   })
 

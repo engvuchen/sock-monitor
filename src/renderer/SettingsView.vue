@@ -291,7 +291,7 @@ async function test() {
           </template>
 
           <div v-else-if="ai.mode === 'codex'" class="setting-row">
-            <div>GPT-6.3-Astra · 中等推理<small>使用只读模式和实时搜索。请确保 PATH 中有 codex.exe，并已运行 codex login。</small></div>
+            <div>GPT-6.3-Astra · 中等推理<small>使用只读模式和实时搜索。优先使用 npm 全局安装的 Codex CLI，也可自动识别桌面版。</small></div>
           </div>
           <template v-else>
             <div class="setting-row">

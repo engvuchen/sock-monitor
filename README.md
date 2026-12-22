@@ -4,7 +4,7 @@
 
 ## 运行前提
 
-默认模式需要可从 PATH 调用的 `codex.exe`。在 PowerShell 运行 `codex.exe --version` 确认路径可用，运行 `codex.exe login` 登录。账号需能使用 `gpt-6.3-astra`。
+默认模式优先使用 PATH 中 npm 全局安装的 Codex CLI，通过 Node.js 直接运行 `@openai/codex/bin/codex.js`。未找到可用入口时，依次查找 PATH 中的 `codex.exe` 和 `%LOCALAPPDATA%\OpenAI\Codex\bin` 下的桌面版。请先登录 Codex，账号需能使用 `gpt-6.3-astra`。
 
 如选择 **Antigravity CLI（`agy`）**，可按以下步骤安装。
 
@@ -57,7 +57,7 @@ npm start
 
 ### 1. Codex CLI（默认）
 
-调用 `codex.exe`，使用 GPT-6.3-Astra 中等推理、实时搜索、只读沙箱和临时会话，跳过用户配置文件，通过标准输入传入提示词。默认超时 300 秒。点击「测试连接」会发出真实请求。旧版使用 `agy --mode auto --model gemini-helium-medium --print {prompt}` 且超时 120 秒的默认连接会升级为此模式。
+调用 Codex CLI，使用 GPT-6.3-Astra 中等推理、实时搜索、只读沙箱和临时会话，跳过用户配置文件，通过标准输入传入提示词。默认超时 300 秒。点击「测试连接」会发出真实请求。旧版使用 `agy --mode auto --model gemini-helium-medium --print {prompt}` 且超时 120 秒的默认连接会升级为此模式。
 
 ### 2. agy CLI
 
