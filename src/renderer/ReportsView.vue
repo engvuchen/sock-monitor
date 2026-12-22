@@ -122,7 +122,6 @@ async function followLink(event: MouseEvent) {
       <template #header>
         <div class="card-heading timeline-heading">
           <h2 v-if="timelineExpanded">异动时间线</h2>
-          <span v-if="timelineExpanded" class="muted">{{ filteredAlerts.length }} 条</span>
           <t-button
             size="small" shape="square" variant="text" :title="toggleLabel" :aria-label="toggleLabel"
             :aria-expanded="timelineExpanded" @click="timelineExpanded = !timelineExpanded"
@@ -140,6 +139,7 @@ async function followLink(event: MouseEvent) {
       </template>
       <div v-if="timelineExpanded" class="timeline-filters">
         <t-radio-group v-model="filter" :options="filters" theme="button" variant="default-filled" size="small" aria-label="筛选异动时间线" />
+        <small class="muted">{{ filteredAlerts.length }} 条</small>
       </div>
       <div v-if="filteredAlerts.length" class="timeline-list narrow-scrollbar">
         <template v-for="item in filteredAlerts" :key="item.id">

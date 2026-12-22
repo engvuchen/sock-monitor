@@ -123,6 +123,8 @@ small { font: var(--td-font-body-small); }
 .report-layout { display: grid; grid-template-columns: var(--sm-timeline-width) minmax(0, 1fr); align-items: start; gap: var(--td-size-6); }
 .workspace-content:has(> .report-layout) { container-type: size; }
 .report-layout.timeline-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
+.timeline-heading [aria-expanded="true"] svg { width: 18px; height: 18px; }
+.timeline-heading button:not(:hover, :focus-visible) svg { color: var(--td-text-color-secondary); }
 .timeline-collapsed .timeline-card .t-card__header { padding-inline: 0; }
 .timeline-collapsed .timeline-heading { justify-content: center; }
 /* 100cqh 对应工作区扣除上下内边距后的可用高度。 */
@@ -134,7 +136,15 @@ small { font: var(--td-font-body-small); }
   height: 100%;
   padding: var(--td-size-4) var(--td-size-6);
 }
-.timeline-filters { display: flex; margin-bottom: var(--td-size-4); }
+.timeline-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--td-size-2);
+  margin: 0 var(--td-size-4) var(--td-size-5);
+}
+.timeline-filters > * { flex-shrink: 0; }
+.timeline-filters small { font-variant-numeric: tabular-nums; opacity: 0.85; }
 .timeline-list {
   overflow-y: auto;
   overscroll-behavior-y: contain;
@@ -156,14 +166,14 @@ small { font: var(--td-font-body-small); }
   text-align: left;
   cursor: pointer;
 }
-.timeline-item + .timeline-item { margin-top: var(--td-size-4); }
+.timeline-item + .timeline-item { margin-top: var(--td-size-2); }
 .timeline-item:hover { background: var(--td-bg-color-container-hover); }
 .timeline-item[aria-pressed='true'] { background: var(--td-brand-color-light); }
 .timeline-item[aria-pressed='true'] .timeline-info strong { color: var(--td-text-color-brand); }
 .timeline-item:focus-visible { outline: 2px solid var(--td-brand-color); outline-offset: -2px; }
-.timeline-info { display: grid; gap: var(--td-size-2); overflow-wrap: anywhere; }
+.timeline-info { display: grid; gap: var(--td-size-1); overflow-wrap: anywhere; }
 .timeline-info small, .timeline-info time { color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
-.timeline-state { display: grid; justify-items: end; gap: var(--td-size-2); }
+.timeline-state { display: grid; justify-items: end; gap: var(--td-size-1); }
 .timeline-state strong { font: var(--td-font-title-small); }
 .timeline-state [data-status="pending"] { color: var(--td-text-color-brand); }
 .timeline-state [data-status="failed"] { color: var(--td-warning-color-7); }
