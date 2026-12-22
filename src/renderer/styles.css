@@ -123,7 +123,6 @@ small { font: var(--td-font-body-small); }
 .report-layout { display: grid; grid-template-columns: var(--sm-timeline-width) minmax(0, 1fr); align-items: start; gap: var(--td-size-6); }
 .workspace-content:has(> .report-layout) { container-type: size; }
 .report-layout.timeline-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
-.timeline-heading [aria-expanded="true"] svg { width: 18px; height: 18px; }
 .timeline-heading button:not(:hover, :focus-visible) svg { color: var(--td-text-color-secondary); }
 .timeline-collapsed .timeline-card .t-card__header { padding-inline: 0; }
 .timeline-collapsed .timeline-heading { justify-content: center; }
