@@ -45,16 +45,22 @@ function toggleTheme() {
   localStorage.setItem(themeKey, darkTheme.value ? 'dark' : 'light')
 }
 
-function openTarget(target: Navigation) {
+function openTarget(target: Navigation | null) {
+  // 普通打开主窗口时保留当前页面，清除上次的自选股筛选。
+  if (!target) {
+    stockSearch.value = ''
+    return
+  }
   if (target.page === 'alerts') {
     selectedAlert.value = target.id
     reportVisit.value++
   }
-  stockSearch.value = target.page === 'stocks' ? target.symbol : ''
   navigate(target.page)
+  if (target.page === 'stocks') stockSearch.value = target.symbol
 }
 
 function navigate(next: Page) {
+  if (next !== page.value) stockSearch.value = ''
   page.value = next
   notice.value = ''
 }

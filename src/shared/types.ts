@@ -146,7 +146,7 @@ export interface StockMonitorApi {
   openSource(url: string): Promise<void>
   onSnapshot(listener: (snapshot: MonitorSnapshot) => void): () => void
   markRead(id: string): Promise<void>
-  onNavigate(listener: (target: Navigation) => void): () => void
+  onNavigate(listener: (target: Navigation | null) => void): () => void
 }
 
 export const ALERT_LABELS: Record<AlertKind, string> = {

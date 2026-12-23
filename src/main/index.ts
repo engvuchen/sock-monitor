@@ -64,9 +64,8 @@ function showWindow() {
   window.focus()
 }
 
-function openWindow(target?: Navigation) {
+function openWindow(target: Navigation | null = null) {
   showWindow()
-  if (!target) return
   if (rendererListening && window) window.webContents.send('monitor:navigate', target)
   else pendingTarget = target
 }
@@ -128,8 +127,8 @@ function registerIpc(monitor: MonitorService, ai: Antigravity) {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => { if (app.isReady() && service) showWindow() })
-  app.on('activate', () => { if (service) showWindow() })
+  app.on('second-instance', () => { if (app.isReady() && service) openWindow() })
+  app.on('activate', () => { if (service) openWindow() })
   app.on('window-all-closed', () => { /* 托盘模式下允许所有窗口关闭。 */ })
   app.on('before-quit', () => {
     quitting = true
