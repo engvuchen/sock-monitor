@@ -133,14 +133,14 @@ small { font: var(--td-font-body-small); }
   flex-direction: column;
   container-type: inline-size;
   height: 100%;
-  padding: var(--td-size-4) var(--td-size-6);
+  padding: var(--td-size-4);
 }
 .timeline-filters {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--td-size-2);
-  margin: 0 var(--td-size-4) var(--td-size-5);
+  margin: 0 var(--td-size-6) var(--td-size-5);
 }
 .timeline-filters > * { flex-shrink: 0; }
 .timeline-filters small { font-variant-numeric: tabular-nums; opacity: 0.85; }
@@ -148,7 +148,7 @@ small { font: var(--td-font-body-small); }
   overflow-y: auto;
   overscroll-behavior-y: contain;
   /* 滚动条占用右侧留白，列表项仍按卡片正文宽度对齐。 */
-  margin-right: calc(-1 * var(--td-size-6));
+  margin-right: calc(-1 * var(--td-size-4));
 }
 .timeline-item {
   display: grid;
@@ -156,7 +156,7 @@ small { font: var(--td-font-body-small); }
   align-items: start;
   gap: var(--td-size-4);
   width: 100cqi;
-  padding: var(--td-size-4);
+  padding: var(--td-size-4) var(--td-size-6);
   border: 0;
   border-radius: var(--td-radius-default);
   background: transparent;
@@ -171,6 +171,7 @@ small { font: var(--td-font-body-small); }
 .timeline-item[aria-pressed='true'] .timeline-info strong { color: var(--td-text-color-brand); }
 .timeline-item:focus-visible { outline: 2px solid var(--td-brand-color); outline-offset: -2px; }
 .timeline-info { display: grid; gap: var(--td-size-1); overflow-wrap: anywhere; }
+.timeline-info strong { position: relative; }
 .timeline-info small, .timeline-info time { color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
 .timeline-state { display: grid; justify-items: end; gap: var(--td-size-1); }
 .timeline-state strong { font: var(--td-font-title-small); }
@@ -184,15 +185,23 @@ small { font: var(--td-font-body-small); }
   grid-template-columns: 1fr;
   place-items: center;
   height: 40px;
+  padding: 0;
 }
 .timeline-unread {
   position: absolute;
-  top: 5px;
-  right: 5px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--sm-quote-up);
+  background: var(--td-brand-color);
+}
+.timeline-info .timeline-unread {
+  top: 0.5lh;
+  left: -11px;
+  transform: translateY(-50%);
+}
+.timeline-collapsed .timeline-unread {
+  top: 5px;
+  right: 5px;
 }
 .timeline-tip { display: grid; gap: var(--td-size-2); font-variant-numeric: tabular-nums; }
 .timeline-tip small { color: var(--td-text-color-secondary); }

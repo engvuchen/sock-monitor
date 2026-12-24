@@ -171,7 +171,7 @@ async function followLink(event: MouseEvent) {
             :aria-pressed="alert?.id === item.id" @click="selected = item.id"
           >
             <span class="timeline-info">
-              <strong><span v-if="item.unread" class="up">● </span>{{ item.quote.name }}</strong>
+              <strong><span v-if="item.unread" class="timeline-unread" aria-label="未读" />{{ item.quote.name }}</strong>
               <small>{{ item.simulated ? '模拟 · ' : '' }}{{ ALERT_LABELS[item.kind] }}</small>
               <time>{{ displayTime(item.createdAt) }}</time>
             </span>
