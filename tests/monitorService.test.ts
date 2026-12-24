@@ -138,7 +138,7 @@ test('停止后丢弃在途行情和补刷，不再发布快照', async ({ monit
 test('以响应时的个股规则评估，忽略旧行情及已删除股票', async ({ monitor }) => {
   const { service, quotes, store } = monitor
   const first = service.refresh()
-  service.updateRules('AAPL', { dailyDropThreshold: 5 })
+  service.updateRules('AAPL', { dailyDropThreshold: 5, drawdown: null })
   await first
   expect(store.current.alerts).toEqual([])
   expect(store.current.trends.AAPL.low).toBe(97)

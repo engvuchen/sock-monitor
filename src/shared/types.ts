@@ -39,6 +39,8 @@ export interface TrendState {
   anchor: number | null
   riseAnchor: number | null
   lastAlertAt: number | null
+  lastDropAlertAt?: number | null
+  lastRiseAlertAt?: number | null
   lastQuoteAt: number
   dailyDropTriggered: boolean
   dailyRiseTriggered: boolean

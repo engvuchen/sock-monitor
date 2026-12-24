@@ -35,7 +35,7 @@ function updateRule<K extends keyof AlertRules>(key: K, value: AlertRules[K] | u
 }
 
 function setRuleMode(key: ToggleRule, mode: SelectValue) {
-  updateRule(key, mode === 'default' ? undefined : mode === 'off' ? null : defaults?.[key] ?? DEFAULT_SETTINGS.rules[key] ?? 2.5)
+  updateRule(key, mode === 'default' ? undefined : mode === 'off' ? null : defaults?.[key] ?? DEFAULT_SETTINGS.rules[key])
 }
 
 function setNumericRule(key: keyof AlertRules, value: InputNumberValue | undefined) {
@@ -91,7 +91,7 @@ function setNumericRule(key: keyof AlertRules, value: InputNumberValue | undefin
     <section>
       <h3>冷却控制</h3>
       <div class="setting-row">
-        <div><label for="default-cooldown">{{ COOLDOWN.label }}</label><small>同一只股票的所有预警共用冷却时间。</small></div>
+        <div><label for="default-cooldown">{{ COOLDOWN.label }}</label><small>同一只股票同方向预警共用冷却时间，上涨与下跌分别计算。</small></div>
         <t-input-number
           id="default-cooldown" :value="inputValue(rules.cooldownMinutes)" :min="COOLDOWN.min"
           :max="COOLDOWN.max" :step="0.01" theme="normal" allow-input-over-limit

@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   trayAlertsFirst: true,
   notifications: true,
   manualCookie: '',
-  rules: { dailyDropThreshold: 2, dailyRiseThreshold: 2, stepDown: 2, stepUp: 2, drawdown: null, rebound: 2, cooldownMinutes: 5 },
+  rules: { dailyDropThreshold: 2, dailyRiseThreshold: 2, stepDown: 2, stepUp: 2, drawdown: 2, rebound: 2, cooldownMinutes: 5 },
   ai: {
     mode: 'codex', cliCommand: 'agy',
     cliArgs: ['--model', 'gemini-helium-medium', '--print', '{prompt}'],

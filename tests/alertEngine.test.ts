@@ -30,13 +30,17 @@ describe('AlertEngine', () => {
     expect(engine.evaluate(quote(98, now), rules, now)?.kind).toBe('daily_threshold')
   })
 
+  it('默认开启 2% 的日内高点回落和低点反弹', () => {
+    expect(DEFAULT_SETTINGS.rules).toMatchObject({ drawdown: 2, rebound: 2 })
+  })
+
   it.each([
     { price: 98, high: 100, low: 95 },
     { price: 102, high: 105, low: 100 },
     { price: 100, high: 105, low: 95 },
   ])('同一行情同时命中多项规则，冷却结束后横盘不补报 $price', ({ price, high, low }) => {
     const engine = new AlertEngine()
-    const custom = { ...DEFAULT_SETTINGS.rules, drawdown: 2 }
+    const custom = DEFAULT_SETTINGS.rules
     const tick = quote(price, first, { high, low })
     expect(engine.evaluate(tick, custom, first)?.kind).toBe(price === 100 ? 'drawdown' : 'daily_threshold')
     const end = first + 300_000
@@ -64,18 +68,36 @@ describe('AlertEngine', () => {
     expect(engine.evaluate(quote(94, first + 4), rules)).toMatchObject({ kind: 'step_down', referencePrice: 96.04 })
   })
 
-  it('在未命中昨收阈值时也能从已记录的阶段低点续跌', () => {
+  it.each([
+    { prices: [98, 100, 98], kinds: ['step_down', 'step_up', 'step_down'] },
+    { prices: [102, 99, 101], kinds: ['step_up', 'step_down', 'step_up'] },
+  ])('连续反转时双侧锚点跟随每次触发价 $prices', ({ prices, kinds }) => {
+    const engine = new AlertEngine()
+    const custom = { ...rules, dailyDropThreshold: null, stepUp: 2 }
+    expect(engine.evaluate(quote(100, first), custom)).toBeNull()
+    for (const [index, price] of prices.entries()) {
+      expect(engine.evaluate(quote(price, first + index + 1), custom)).toMatchObject({
+        kind: kinds[index], referencePrice: index === 0 ? 100 : prices[index - 1],
+        trend: { anchor: price, riseAnchor: price },
+      })
+    }
+  })
+
+  it('盘中首次观察以现价作为双侧锚点，保留早盘高低点', () => {
     const engine = new AlertEngine()
     const custom = { ...rules, dailyDropThreshold: 10 }
-    expect(engine.evaluate(quote(100, first, { low: 99 }), custom)).toBeNull()
-    expect(engine.evaluate(quote(97.02, first + 1), custom)).toMatchObject({ kind: 'step_down', referencePrice: 99 })
+    expect(engine.evaluate(quote(100, first, { high: 110, low: 90 }), custom)).toBeNull()
+    expect(engine.snapshot().SH601138).toMatchObject({ anchor: 100, riseAnchor: 100, high: 110, low: 90 })
+    expect(engine.evaluate(quote(98, first + 1), custom)).toMatchObject({ kind: 'step_down', referencePrice: 100 })
   })
 
   it('同一日内高点只回落告警一次，创新高后重新布防', () => {
     const engine = new AlertEngine()
     const custom = { ...rules, drawdown: 2.5, stepDown: 25 }
     expect(engine.evaluate(quote(104, first, { high: 104 }), custom)).toBeNull()
-    expect(engine.evaluate(quote(101.4, first + 1, { high: 104 }), custom)).toMatchObject({ kind: 'drawdown', referencePrice: 104 })
+    expect(engine.evaluate(quote(101.4, first + 1, { high: 104 }), custom)).toMatchObject({
+      kind: 'drawdown', referencePrice: 104, trend: { anchor: 101.4, riseAnchor: 101.4 },
+    })
     expect(engine.evaluate(quote(101, first + 2, { high: 104 }), custom)).toBeNull()
     expect(engine.evaluate(quote(102, first + 3, { high: 105 }), custom)).toMatchObject({ kind: 'drawdown', referencePrice: 105 })
   })
@@ -89,6 +111,55 @@ describe('AlertEngine', () => {
     expect(engine.evaluate(quote(95, first + 300_000), custom, first + 300_000)).toMatchObject({ kind: 'step_down' })
   })
 
+  it.each([
+    { start: 102, reverse: 98, kind: 'step_up' },
+    { start: 98, reverse: 102, kind: 'step_down' },
+  ])('从 $start 急转到 $reverse 可立即预警，折返仍受原方向冷却限制', ({ start, reverse, kind }) => {
+    const engine = new AlertEngine()
+    const tick = (price: number, elapsed: number) =>
+      engine.evaluate(quote(price, first + elapsed), DEFAULT_SETTINGS.rules, first + elapsed)
+    expect(tick(start, 0)).toMatchObject({ kind: 'daily_threshold', threshold: start - 100 })
+    expect(tick(reverse, 60_000)).toMatchObject({
+      kind: 'daily_threshold', threshold: reverse - 100,
+      trend: {
+        lastAlertAt: first + 60_000, anchor: reverse, riseAnchor: reverse,
+        lastDropAlertAt: start === 98 ? first : first + 60_000,
+        lastRiseAlertAt: start === 102 ? first : first + 60_000,
+      },
+    })
+    expect(tick(start, 299_999)).toBeNull()
+    expect(tick(start, 300_000)).toMatchObject({ kind, referencePrice: reverse })
+  })
+
+  it('反向预警不消耗仍在冷却的回落，期满可补报', () => {
+    const engine = new AlertEngine()
+    const custom = DEFAULT_SETTINGS.rules
+    expect(engine.evaluate(quote(98, first), custom, first)?.kind).toBe('daily_threshold')
+    const tick = quote(102, first + 1, { high: 106 })
+    expect(engine.evaluate(tick, custom, first + 1)).toMatchObject({
+      kind: 'daily_threshold', trend: { drawdownTriggered: false, reboundTriggered: true },
+    })
+    const end = first + 300_000
+    expect(engine.evaluate({ ...tick, timestamp: end }, custom, end)?.kind).toBe('drawdown')
+  })
+
+  it('旧状态仅有 lastAlertAt 时两个方向均沿用原冷却时间', () => {
+    const previous = new AlertEngine()
+    previous.evaluate(quote(98, first), rules, first)
+    const legacy = previous.snapshot().SH601138
+    delete legacy.lastDropAlertAt
+    delete legacy.lastRiseAlertAt
+    const engine = new AlertEngine({ SH601138: legacy })
+    const custom = DEFAULT_SETTINGS.rules
+    expect(engine.evaluate(quote(95, first + 1), custom, first + 1)).toBeNull()
+    expect(engine.evaluate(quote(102, first + 2), custom, first + 2)).toBeNull()
+    expect(engine.snapshot().SH601138).toMatchObject({
+      lastDropAlertAt: first, lastRiseAlertAt: first, dailyRiseTriggered: false,
+    })
+    const end = first + 300_000
+    expect(engine.evaluate(quote(102, end), custom, end)).toMatchObject({ kind: 'daily_threshold', threshold: 2 })
+  })
+
   it('同一交易日昨收下跌和上涨阈值各触发一次', () => {
     const engine = new AlertEngine()
     const custom = { ...rules, dailyRiseThreshold: 2, stepDown: null }
@@ -98,11 +169,11 @@ describe('AlertEngine', () => {
     expect(engine.evaluate(quote(103, first + 3), custom)).toBeNull()
   })
 
-  it('续涨从首次记录的高点起算，命中昨收上涨阈值后改用触发价', () => {
+  it('续涨从首次观察的现价起算，命中昨收上涨阈值后改用触发价', () => {
     const engine = new AlertEngine()
     const custom = { ...rules, dailyRiseThreshold: 5, stepUp: 2 }
     expect(engine.evaluate(quote(100, first, { high: 101 }), custom)).toBeNull()
-    expect(engine.evaluate(quote(103.02, first + 1), custom)).toMatchObject({ kind: 'step_up', referencePrice: 101 })
+    expect(engine.evaluate(quote(102, first + 1), custom)).toMatchObject({ kind: 'step_up', referencePrice: 100 })
     expect(engine.evaluate(quote(105, first + 2), custom)).toMatchObject({ kind: 'daily_threshold', trend: { riseAnchor: 105 } })
     expect(engine.evaluate(quote(107.1, first + 3), custom)).toMatchObject({ kind: 'step_up', referencePrice: 105, trend: { riseAnchor: 107.1 } })
   })
@@ -111,7 +182,9 @@ describe('AlertEngine', () => {
     const engine = new AlertEngine()
     const custom = { ...rules, dailyDropThreshold: null, stepDown: null, rebound: 2 }
     expect(engine.evaluate(quote(95, first), custom)).toBeNull()
-    expect(engine.evaluate(quote(96.9, first + 1), custom)).toMatchObject({ kind: 'rebound', referencePrice: 95 })
+    expect(engine.evaluate(quote(96.9, first + 1), custom)).toMatchObject({
+      kind: 'rebound', referencePrice: 95, trend: { anchor: 96.9, riseAnchor: 96.9 },
+    })
     expect(engine.evaluate(quote(97, first + 2), custom)).toBeNull()
     expect(engine.evaluate(quote(96, first + 3, { low: 94 }), custom)).toMatchObject({ kind: 'rebound', referencePrice: 94 })
   })
@@ -123,7 +196,7 @@ describe('AlertEngine', () => {
     expect(engine.evaluate(quote(100, first), custom, first)).toBeNull()
     expect(engine.evaluate(quote(102, first + 1), custom, first + 1)).toMatchObject({ kind: 'daily_threshold' })
     expect(engine.evaluate(quote(102, end + 1), custom, end + 1)).toBeNull()
-    expect(engine.evaluate(quote(99, end + 2), custom, end + 2)).toBeNull()
+    expect(engine.evaluate(quote(100, end + 2, { low: 99 }), custom, end + 2)).toBeNull()
     expect(engine.evaluate(quote(100.98, end + 3), custom, end + 3)).toMatchObject({ kind: 'rebound', referencePrice: 99 })
   })
 
@@ -176,6 +249,6 @@ describe('AlertEngine', () => {
     expect(engine.evaluate(quote(97, after, { symbol: 'AAPL', high: 99 }), custom, after)).toMatchObject({ kind: 'daily_threshold', trend: { tradingDay: '2026-12-07', high: 99, low: 97 } })
     expect(engine.evaluate(quote(80, after, { symbol: 'AAPL' }), custom, after)).toBeNull()
     expect(engine.evaluate(quote(80, before, { symbol: 'AAPL' }), custom, after)).toBeNull()
-    expect(engine.snapshot().AAPL.anchor).toBe(97)
+    expect(engine.snapshot().AAPL).toMatchObject({ anchor: 97, riseAnchor: 97, lastDropAlertAt: after, lastRiseAlertAt: null })
   })
 })
