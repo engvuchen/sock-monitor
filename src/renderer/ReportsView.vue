@@ -5,10 +5,11 @@ import { CopyIcon, LightbulbIcon, RefreshIcon } from 'tdesign-icons-vue-next'
 import { Descriptions as TDescriptions, DescriptionsItem as TDescriptionsItem } from 'tdesign-vue-next/es/descriptions'
 import { MessagePlugin } from 'tdesign-vue-next/es/message'
 import { RadioGroup as TRadioGroup } from 'tdesign-vue-next/es/radio'
+import { Select as TSelect } from 'tdesign-vue-next/es/select'
 import { Tooltip as TTooltip } from 'tdesign-vue-next/es/tooltip'
 import { Space as TSpace } from 'tdesign-vue-next/es/space'
 import { ALERT_LABELS, type AiReport, type AlertEvent } from '../shared/types'
-import { displayNumber, displayPercent, displayTime, errorText, isLiveAlert, moveClass } from './format'
+import { displayNumber, displayPercent, displayReportTime, displayTime, errorText, filterReports, moveClass, reportStockOptions } from './format'
 
 const { alerts } = defineProps<{ alerts: AlertEvent[] }>()
 const selected = defineModel<string>('selected')
@@ -18,12 +19,10 @@ const filters = [
   { value: 'live', label: '实盘异动' },
   { value: 'manual', label: '手动调研' },
 ]
-const filter = ref('all')
-const filteredAlerts = computed(() => {
-  if (filter.value === 'live') return alerts.filter(isLiveAlert)
-  if (filter.value === 'manual') return alerts.filter((item) => item.kind === 'manual')
-  return alerts
-})
+const filter = ref<'all' | 'live' | 'manual'>('all')
+const stockFilter = ref('')
+const stockOptions = computed(() => reportStockOptions(alerts))
+const filteredAlerts = computed(() => filterReports(alerts, filter.value, stockFilter.value))
 const currentIndex = computed(() => Math.max(0, filteredAlerts.value.findIndex((item) => item.id === selected.value)))
 const alert = computed(() => filteredAlerts.value[currentIndex.value])
 const timelineExpanded = ref(true)
@@ -138,8 +137,11 @@ async function followLink(event: MouseEvent) {
         </div>
       </template>
       <div v-if="timelineExpanded" class="timeline-filters">
-        <t-radio-group v-model="filter" :options="filters" theme="button" variant="default-filled" size="small" aria-label="筛选异动时间线" />
-        <small class="muted">{{ filteredAlerts.length }} 条</small>
+        <div class="timeline-types">
+          <t-radio-group v-model="filter" :options="filters" theme="button" variant="default-filled" size="small" aria-label="筛选异动时间线" />
+          <small class="muted">{{ filteredAlerts.length }} 条</small>
+        </div>
+        <t-select v-model="stockFilter" :options="stockOptions" size="small" clearable filterable placeholder="全部股票" aria-label="按股票筛选" />
       </div>
       <div v-if="filteredAlerts.length" class="timeline-list narrow-scrollbar">
         <template v-for="item in filteredAlerts" :key="item.id">
@@ -151,12 +153,12 @@ async function followLink(event: MouseEvent) {
                   <b :class="moveClass(item.changePercent)">{{ displayPercent(item.changePercent) }}</b>
                 </span>
                 <span>触发价 {{ displayNumber(item.quote.current) }} · 较昨收 {{ displayPercent(item.quote.percent) }}</span>
-                <small>{{ displayTime(item.createdAt) }} · {{ statuses[item.report.status].text }}</small>
+                <small>{{ displayReportTime(item.createdAt) }} · {{ statuses[item.report.status].text }}</small>
               </div>
             </template>
             <button
               class="timeline-item" type="button" :aria-pressed="alert?.id === item.id" @click="selected = item.id"
-              :aria-label="[item.quote.name, item.quote.symbol, ALERT_LABELS[item.kind], displayPercent(item.changePercent), displayTime(item.createdAt)].join(' ')"
+              :aria-label="[item.quote.name, item.quote.symbol, ALERT_LABELS[item.kind], displayPercent(item.changePercent), displayReportTime(item.createdAt)].join(' ')"
             >
               <svg width="12" height="10" viewBox="0 0 12 10" fill="currentColor" :class="moveClass(item.changePercent)" aria-hidden="true">
                 <path v-if="item.changePercent > 0" d="M6 0L12 10H0Z" />
@@ -173,7 +175,7 @@ async function followLink(event: MouseEvent) {
             <span class="timeline-info">
               <strong><span v-if="item.unread" class="timeline-unread" aria-label="未读" />{{ item.quote.name }}</strong>
               <small>{{ item.simulated ? '模拟 · ' : '' }}{{ ALERT_LABELS[item.kind] }}</small>
-              <time>{{ displayTime(item.createdAt) }}</time>
+              <time :title="displayTime(item.createdAt)">{{ displayReportTime(item.createdAt) }}</time>
             </span>
             <span class="timeline-state">
               <strong class="number" :class="moveClass(item.changePercent)">{{ displayPercent(item.changePercent) }}</strong>
@@ -182,7 +184,7 @@ async function followLink(event: MouseEvent) {
           </button>
         </template>
       </div>
-      <t-empty v-else-if="timelineExpanded" class="panel-empty" :description="filter === 'all' ? '暂无异动记录' : '当前筛选下暂无记录'" />
+      <t-empty v-else-if="timelineExpanded" class="panel-empty" description="当前筛选下暂无记录" />
     </t-card>
 
     <t-card v-if="alert" class="report-card" header-bordered>
@@ -250,7 +252,7 @@ async function followLink(event: MouseEvent) {
       </nav>
     </t-card>
     <t-card v-else>
-      <t-empty class="panel-empty" title="暂无调研报告" :description="filter === 'all' ? '触发预警后，行情快照和调研报告会显示在这里。' : '切换筛选可查看其他调研记录。'" />
+      <t-empty class="panel-empty" title="暂无调研报告" description="切换筛选可查看其他调研记录。" />
     </t-card>
   </div>
 </template>

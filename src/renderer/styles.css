@@ -136,13 +136,19 @@ small { font: var(--td-font-body-small); }
   padding: var(--td-size-4);
 }
 .timeline-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex-shrink: 0;
+  gap: var(--td-size-4);
+  margin: 0 var(--td-size-6) var(--td-size-5);
+}
+.timeline-types {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--td-size-2);
-  margin: 0 var(--td-size-6) var(--td-size-5);
 }
-.timeline-filters > * { flex-shrink: 0; }
+.timeline-types > * { flex-shrink: 0; }
 .timeline-filters small { font-variant-numeric: tabular-nums; opacity: 0.85; }
 .timeline-list {
   overflow-y: auto;

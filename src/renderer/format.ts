@@ -9,6 +9,36 @@ export const moveClass = (value: number) => value < 0 ? 'down' : value > 0 ? 'up
 export const moveTheme = (value: number) => value < 0 ? 'success' : value > 0 ? 'danger' : 'default'
 export const isLiveAlert = (alert: AlertEvent) => !alert.simulated && alert.kind !== 'manual'
 
+const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+
+export function displayReportTime(value: number, now = Date.now()): string {
+  const today = new Date(now)
+  const monday = today.getDate() - (today.getDay() + 6) % 7
+  const start = new Date(today.getFullYear(), today.getMonth(), monday)
+  const end = new Date(today.getFullYear(), today.getMonth(), monday + 7)
+  if (value < start.getTime() || value >= end.getTime()) return displayTime(value)
+
+  const date = new Date(value)
+  return `周${weekdays[date.getDay()]} ${date.toTimeString().slice(0, 8)}`
+}
+
+export function reportStockOptions(alerts: AlertEvent[]) {
+  const stocks = new Map<string, string>()
+  for (const { quote: { symbol, name } } of alerts) {
+    if (!stocks.has(symbol)) stocks.set(symbol, name)
+  }
+  return Array.from(stocks, ([value, name]) => ({ value, label: `${name} · ${value}` }))
+}
+
+export function filterReports(alerts: AlertEvent[], filter: 'all' | 'live' | 'manual', symbol?: string) {
+  if (filter === 'all' && !symbol) return alerts
+  return alerts.filter((item) => {
+    if (symbol && item.quote.symbol !== symbol) return false
+    if (filter === 'live') return isLiveAlert(item)
+    return filter === 'all' || item.kind === 'manual'
+  })
+}
+
 const mainlandMarkets = { SH: '沪', SZ: '深', BJ: '京' } as const
 
 export function marketOf(symbol: string) {
