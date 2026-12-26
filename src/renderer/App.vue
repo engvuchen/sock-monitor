@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, watchEffect } from 'vue'
 import { ActivityIcon, ChartLineIcon, MoonIcon, PauseIcon, PlayIcon, RefreshIcon, SettingIcon, SunnyIcon } from 'tdesign-icons-vue-next'
+import { Badge as TBadge } from 'tdesign-vue-next/es/badge'
 import { Space as TSpace } from 'tdesign-vue-next/es/space'
 import { Tooltip as TTooltip } from 'tdesign-vue-next/es/tooltip'
 import type { MonitorSnapshot, Navigation } from '../shared/types'
@@ -102,7 +103,7 @@ function setPaused(paused: boolean) {
           @click="navigate(key)"
         >
           <component :is="item.icon" size="18px" />{{ item.label }}
-          <t-tag v-if="key === 'alerts' && noticeCount" theme="danger" shape="round" size="small">{{ noticeCount }}</t-tag>
+          <t-badge v-if="key === 'alerts' && noticeCount" :count="noticeCount" size="small" />
         </button>
       </nav>
       <t-space size="small" align="center">
