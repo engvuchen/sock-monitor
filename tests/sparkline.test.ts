@@ -26,19 +26,19 @@ it('平盘居中，恒定价格偏离昨收时仍按涨跌着色', () => {
 it('同侧走势按昨收着色，缺少昨收时比较首尾', () => {
   const falling = samples(103, 102, 101)
   const rising = samples(97, 98, 99)
-  expect(sparkline(falling, 100)).toMatchObject({ direction: 'up', split: null })
-  expect(sparkline(rising, 100)).toMatchObject({ direction: 'down', split: null })
-  expect(sparkline(falling)).toMatchObject({ direction: 'down', split: null })
-  expect(sparkline(rising)).toMatchObject({ direction: 'up', split: null })
+  expect(sparkline(falling, 100)).toMatchObject({ direction: 'up', referenceY: null })
+  expect(sparkline(rising, 100)).toMatchObject({ direction: 'down', referenceY: null })
+  expect(sparkline(falling)).toMatchObject({ direction: 'down', referenceY: null })
+  expect(sparkline(rising)).toMatchObject({ direction: 'up', referenceY: null })
 })
 
-it('跨越或触及昨收时在对应高度分色并闭合，末点方向独立计算', () => {
+it('跨越或触及昨收时保留昨收参考线，填充始终向下闭合，末点方向按昨收计算', () => {
   const points = samples(99, 103, 100)
   const chart = sparkline(points, 100)!
-  expect(chart).toMatchObject({ referenceY: 28, split: 0.7, direction: 'flat', low: 99, high: 103 })
-  expect(chart.area).toBe(`${chart.path} V 28 H 4 Z`)
-  expect(sparkline(points, 99)).toMatchObject({ referenceY: 36, direction: 'up' })
-  expect(sparkline(points, 103)).toMatchObject({ referenceY: 4, direction: 'down' })
+  expect(chart).toMatchObject({ referenceY: 28, direction: 'flat', low: 99, high: 103 })
+  expect(chart.area).toBe(`${chart.path} V 40 H 4 Z`)
+  expect(sparkline(points, 99)).toMatchObject({ referenceY: 36, direction: 'up', area: `${chart.path} V 40 H 4 Z` })
+  expect(sparkline(points, 103)).toMatchObject({ referenceY: 4, direction: 'down', area: `${chart.path} V 40 H 4 Z` })
 })
 
 it('三次贝塞尔段切线连续，陡坡、极值与平段相接时均无过冲', () => {

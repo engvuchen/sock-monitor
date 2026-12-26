@@ -72,11 +72,9 @@ export function sparkline(points: PriceSample[], lastClose?: number) {
     ? y(lastClose) : null
   const path = plotted.length > 1 ? monotonePath(plotted.map(y)) : ''
   const endX = plotted.length === 1 ? width / 2 : width - inset
-  const baseline = referenceY ?? height
   return {
     low, high, path, direction, referenceY,
-    split: referenceY === null ? null : referenceY / height,
     endX, endY: y(last),
-    area: path && (plotHigh !== plotLow || direction !== 'flat') ? `${path} V ${baseline} H ${inset} Z` : '',
+    area: path && (plotHigh !== plotLow || direction !== 'flat') ? `${path} V ${height} H ${inset} Z` : '',
   }
 }

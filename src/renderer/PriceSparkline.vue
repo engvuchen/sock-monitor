@@ -23,30 +23,17 @@ const summary = computed(() => {
     <template #content><span class="number">{{ summary }}</span></template>
     <div class="price-sparkline" role="img" :aria-label="summary">
       <svg :viewBox="sparklineViewBox" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs v-if="chart.path">
-          <linearGradient v-if="chart.split !== null" :id="id" gradientUnits="userSpaceOnUse" x2="0" y2="100%">
-            <stop :offset="chart.split" stop-color="var(--sm-quote-up)" />
-            <stop :offset="chart.split" stop-color="var(--sm-quote-down)" />
-          </linearGradient>
-          <linearGradient :id="`${id}-area`" gradientUnits="userSpaceOnUse" x2="0" y2="100%">
-            <template v-if="chart.split !== null">
-              <stop offset="0" stop-color="var(--sm-quote-up)" stop-opacity=".24" />
-              <stop :offset="chart.split" stop-color="var(--sm-quote-up)" stop-opacity=".04" />
-              <stop :offset="chart.split" stop-color="var(--sm-quote-down)" stop-opacity=".04" />
-              <stop offset="1" stop-color="var(--sm-quote-down)" stop-opacity=".24" />
-            </template>
-            <template v-else>
-              <stop offset="0" :stop-color="color" stop-opacity=".24" />
-              <stop offset="1" :stop-color="color" stop-opacity=".02" />
-            </template>
+        <defs v-if="chart.area">
+          <linearGradient :id="id" gradientUnits="userSpaceOnUse" x2="0" y2="100%">
+            <stop offset="0" :stop-color="color" stop-opacity=".24" />
+            <stop offset="1" :stop-color="color" stop-opacity=".02" />
           </linearGradient>
         </defs>
-        <path v-if="chart.area" :d="chart.area" :fill="`url(#${id}-area)`" />
+        <path v-if="chart.area" :d="chart.area" :fill="`url(#${id})`" />
         <line v-if="chart.referenceY !== null || !chart.path" x2="100%"
           :y1="chart.referenceY ?? chart.endY" :y2="chart.referenceY ?? chart.endY"
-          stroke="var(--sm-quote-flat)" stroke-opacity=".4" stroke-dasharray="3 3" />
-        <path v-if="chart.path" :d="chart.path" fill="none" stroke-width="1.6" stroke-linecap="round"
-          :stroke="chart.split === null ? color : `url(#${id})`" />
+          stroke="var(--sm-quote-flat)" stroke-opacity=".35" stroke-dasharray="3 3" />
+        <path v-if="chart.path" :d="chart.path" fill="none" stroke-width="1.6" stroke-linecap="round" :stroke="color" />
         <circle :cx="chart.endX" :cy="chart.endY" r="3" :fill="color" />
       </svg>
       <small v-if="!chart.path" class="muted number">采样 1 点</small>
