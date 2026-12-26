@@ -2,6 +2,7 @@ import type { AiSettings, AlertRules, AppSettings } from './types'
 
 export const DEFAULT_SETTINGS: AppSettings = {
   pollSeconds: 10,
+  skipOffHours: true,
   closeToTray: true,
   startInTray: true,
   trayMode: 'unread',

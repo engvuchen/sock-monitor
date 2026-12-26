@@ -101,6 +101,7 @@ export interface AiSettings {
 
 export interface AppSettings {
   pollSeconds: number
+  skipOffHours: boolean
   closeToTray: boolean
   startInTray: boolean
   trayMode: 'unread' | 'percent' | 'status'
@@ -124,6 +125,7 @@ export interface MonitorSnapshot {
   alerts: AlertEvent[]
   settings: AppSettings
   paused: boolean
+  offHours: boolean
   refreshing: boolean
   lastUpdatedAt: number | null
   error: string | null

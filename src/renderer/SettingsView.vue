@@ -200,6 +200,10 @@ async function test() {
             />
           </div>
           <div class="setting-row">
+            <div><label for="skip-off-hours">非交易时段休市待机</label><small>全部自选股休市时，每分钟检查开市状态，仍可手动刷新。</small></div>
+            <t-switch id="skip-off-hours" v-model="draft.skipOffHours" aria-label="非交易时段休市待机" />
+          </div>
+          <div class="setting-row">
             <div><label for="manual-cookie">雪球 Cookie</label><small>可选。留空时自动获取 Cookie。</small></div>
             <t-input :spell-check="false" id="manual-cookie" v-bind="codeAttrs" v-model="draft.manualCookie" type="password" autocomplete="off" placeholder="使用自动获取" />
           </div>

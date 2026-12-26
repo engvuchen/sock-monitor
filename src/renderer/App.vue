@@ -108,8 +108,8 @@ function setPaused(paused: boolean) {
       <t-space size="small" align="center">
         <t-tag v-if="!snapshot" variant="light">正在初始化</t-tag>
         <template v-else>
-          <t-tag :theme="snapshot.paused ? 'warning' : snapshot.error ? 'danger' : 'primary'" variant="light" shape="round">
-            <span class="status-dot" />{{ snapshot.paused ? '监控已暂停' : snapshot.error ? '监控异常' : '监控运行中' }}
+          <t-tag :theme="snapshot.paused ? 'warning' : snapshot.error ? 'danger' : snapshot.offHours ? 'default' : 'primary'" variant="light" shape="round">
+            <span class="status-dot" />{{ snapshot.paused ? '监控已暂停' : snapshot.error ? '监控异常' : snapshot.offHours ? '休市待机' : '监控运行中' }}
           </t-tag>
           <t-button variant="outline" @click="setPaused(!snapshot.paused)">
             <template #icon><PlayIcon v-if="snapshot.paused" /><PauseIcon v-else /></template>
@@ -141,7 +141,9 @@ function setPaused(paused: boolean) {
       <t-loading v-else-if="!notice" loading text="正在加载监控数据…" size="small" />
     </main>
     <footer v-if="snapshot" class="system-info">
-      <span>雪球行情 · 每 {{ snapshot.settings.pollSeconds }} 秒刷新</span>
+      <span v-if="snapshot.paused">雪球行情 · 已暂停</span>
+      <span v-else-if="snapshot.offHours">雪球行情 · 休市待机，每分钟检查开市状态</span>
+      <span v-else>雪球行情 · 每 {{ snapshot.settings.pollSeconds }} 秒刷新</span>
       <span>AI 调研 · {{ aiMode }}</span>
     </footer>
   </div>

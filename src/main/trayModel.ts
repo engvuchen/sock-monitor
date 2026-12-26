@@ -12,7 +12,7 @@ export function scheduleMidnight(callback: () => void) {
 }
 
 export function trayModel(snapshot: MonitorSnapshot, now = new Date()) {
-  const { stocks, quotes, settings, paused, refreshing, lastUpdatedAt, error } = snapshot
+  const { stocks, quotes, settings, paused, offHours, refreshing, lastUpdatedAt, error } = snapshot
   const live = snapshot.alerts.filter(isLiveAlert)
   const unread = live.filter((item) => item.unread).length
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
@@ -25,7 +25,7 @@ export function trayModel(snapshot: MonitorSnapshot, now = new Date()) {
   })
   const index = rows.findIndex((row) => row.symbol === settings.traySymbol)
   if (index > 0) rows.unshift(...rows.splice(index, 1))
-  const status = paused ? '已暂停' : error ? '异常' : '运行中'
+  const status = paused ? '已暂停' : error ? '异常' : offHours ? '休市待机' : '运行中'
   const updated = lastUpdatedAt ? time(lastUpdatedAt) : '等待刷新'
   const alerts = today.slice(0, 2).map(({ id, quote, createdAt, kind, unread }) => ({
     id, name: quote.name, time: time(createdAt).slice(0, 5), kind, unread,
@@ -39,7 +39,7 @@ export function trayModel(snapshot: MonitorSnapshot, now = new Date()) {
     lastUpdatedAt ? '更新于 ' + updated : updated,
   ].join('\n').slice(0, 127) : title
   const panel = {
-    rows, alerts, status, paused, refreshing, updated, unread, error,
+    rows, alerts, status, paused, offHours, refreshing, updated, unread, error,
     visibleRows: settings.trayRows, alertsFirst: settings.trayAlertsFirst,
   }
   const badge = settings.trayMode === 'percent' && rows[0]?.failed

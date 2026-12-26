@@ -1,14 +1,8 @@
+import { marketCodeOf, marketDateOf } from '../shared/marketHours'
 import type { AlertRules, AlertSignal, StockQuote, TrendState } from '../shared/types'
 
-const marketDates = {
-  CN: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }),
-  HK: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Hong_Kong' }),
-  US: new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }),
-}
-
 export function tradingDay(quote: Pick<StockQuote, 'symbol' | 'timestamp'>) {
-  const market = /^(SH|SZ|BJ)\d{6}$/.test(quote.symbol) ? 'CN' : /^\d{5}$/.test(quote.symbol) ? 'HK' : 'US'
-  return marketDates[market].format(quote.timestamp)
+  return marketDateOf(marketCodeOf(quote.symbol), quote.timestamp)
 }
 
 function percentFrom(price: number, reference: number) {

@@ -388,3 +388,140 @@ test('删除股票不把请求失败误报为个股行情缺失', async ({ monit
   service.removeStock('AAPL')
   expect(service.snapshot()).toMatchObject({ missingQuotes: ['MSFT'], error: '行情更新失败。断网' })
 })
+
+test('盘前只补拉一次，每分钟检查开市，开市后按设置间隔刷新', async ({ monitor }) => {
+  const { service, quotes, publish, store } = monitor
+  vi.setSystemTime(Date.parse('2026-12-04T14:28:00Z'))
+  service.start()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.snapshot()).toMatchObject({ offHours: true, quotes: { AAPL: quote } })
+  expect(trayModel(service.snapshot()).panel).toMatchObject({ offHours: true, status: '休市待机' })
+  publish.mockClear()
+  await vi.advanceTimersByTimeAsync(59_999)
+  expect(publish).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(publish).toHaveBeenCalled()
+  expect(quotes).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(service.snapshot().offHours).toBe(false)
+  expect(quotes).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(store.current.settings.pollSeconds * 1000)
+  expect(quotes).toHaveBeenCalledTimes(3)
+})
+
+test('多市场只补拉缺报价的休市股，手动刷新拉取全部股票', async ({ monitor }) => {
+  const { service, quotes, store } = monitor
+  const hk = { ...quote, symbol: '00700', marketStatus: '休市' }
+  await service.refresh()
+  quotes.mockResolvedValueOnce([quote, hk])
+  service.addStock(hk.symbol)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(quotes).toHaveBeenLastCalledWith(['AAPL', hk.symbol], '')
+  expect(service.snapshot().offHours).toBe(false)
+  await vi.advanceTimersByTimeAsync(store.current.settings.pollSeconds * 1000)
+  expect(quotes).toHaveBeenLastCalledWith(['AAPL'], '')
+  expect(service.snapshot()).toMatchObject({ quotes: { '00700': hk }, missingQuotes: [] })
+  quotes.mockResolvedValueOnce([quote, hk])
+  await service.refresh()
+  expect(quotes).toHaveBeenLastCalledWith(['AAPL', hk.symbol], '')
+})
+
+test('交易时段同市场全部休市才待机，非休市报价清除标记，跨日自动恢复', async ({ monitor }) => {
+  const { service, quotes, store } = monitor
+  store.update({ stocks: ['AAPL', 'MSFT'].map(symbol => ({ symbol, rules: {} })) })
+  const closed = [{ ...quote, marketStatus: '休市' }, { ...quote, symbol: 'MSFT', marketStatus: ' 休市 ' }]
+  quotes.mockResolvedValue(closed)
+  await service.refresh()
+  expect(service.snapshot().offHours).toBe(true)
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(quotes).toHaveBeenCalledTimes(1)
+  quotes.mockResolvedValueOnce([quote, closed[1]])
+  await service.refresh()
+  expect(service.snapshot().offHours).toBe(false)
+  await service.refresh()
+  expect(service.snapshot().offHours).toBe(true)
+  vi.setSystemTime(Date.parse('2026-12-07T15:00:00Z'))
+  quotes.mockResolvedValueOnce([quote, closed[1]])
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(quotes).toHaveBeenCalledTimes(4)
+  expect(service.snapshot().offHours).toBe(false)
+})
+
+test('周末恢复监控和变更 Cookie 保持待机，关闭开关立即恢复定时刷新', async ({ monitor }) => {
+  const { service, store, quotes } = monitor
+  vi.setSystemTime(quote.timestamp + 86_400_000)
+  await service.refresh()
+  service.setPaused(true)
+  expect(service.snapshot().offHours).toBe(false)
+  service.setPaused(false)
+  await vi.advanceTimersByTimeAsync(0)
+  service.saveSettings({ ...store.current.settings, manualCookie: 'new' })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(quotes).toHaveBeenCalledTimes(1)
+  service.saveSettings({ ...store.current.settings, skipOffHours: false })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.snapshot().offHours).toBe(false)
+  expect(quotes).toHaveBeenLastCalledWith(['AAPL'], 'new')
+  await vi.advanceTimersByTimeAsync(store.current.settings.pollSeconds * 1000)
+  expect(quotes).toHaveBeenCalledTimes(3)
+})
+
+test('同日休市与混合市场休市股不触发预警，但仍记录采样', async ({ monitor }) => {
+  const { service, quotes, research, notify, store } = monitor
+  const afterClose = Date.parse('2026-12-04T21:30:00Z')
+  vi.setSystemTime(afterClose)
+  quotes.mockResolvedValueOnce([{ ...quote, timestamp: afterClose }])
+  service.start()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.snapshot()).toMatchObject({ offHours: true, alerts: [], trends: {} })
+  expect(service.snapshot().samples.AAPL.points).toHaveLength(1)
+  expect(research).not.toHaveBeenCalled()
+  expect(notify).not.toHaveBeenCalled()
+
+  // 周一美股开市、港股休市：仅美股触发预警，港股不预警
+  const nextOpen = Date.parse('2026-12-07T15:00:00Z')
+  vi.setSystemTime(nextOpen)
+  const us = { ...quote, timestamp: nextOpen }
+  const hk = { ...quote, symbol: '00700', name: '腾讯控股', marketStatus: '已收盘', timestamp: nextOpen }
+  store.update({ stocks: [{ symbol: 'AAPL', rules: {} }, { symbol: '00700', rules: {} }] })
+  quotes.mockResolvedValueOnce([us, hk])
+  await service.refresh()
+  expect(store.current.alerts.map((alert) => alert.quote.symbol)).toEqual(['AAPL'])
+  expect(service.snapshot().samples['00700'].points).toHaveLength(1)
+})
+
+test('自动轮询在途时手动刷新补刷全量，同级强制刷新仍合并', async ({ monitor }) => {
+  const { service, quotes, store } = monitor
+  const hk = { ...quote, symbol: '00700', name: '腾讯控股', marketStatus: '已收盘' }
+  store.update({ stocks: [{ symbol: 'AAPL', rules: {} }, { symbol: '00700', rules: {} }] })
+  quotes.mockResolvedValueOnce([quote, hk])
+  await service.refresh()
+
+  let finishAuto!: (list: StockQuote[]) => void
+  quotes.mockReturnValueOnce(new Promise<StockQuote[]>((resolve) => { finishAuto = resolve }))
+    .mockResolvedValueOnce([quote, { ...hk, current: 96, timestamp: hk.timestamp + 1000 }])
+  const auto = service.refresh(false)
+  const manual = service.refresh()
+  expect(service.refresh()).toBe(manual)
+  expect(manual).not.toBe(auto)
+  finishAuto([quote])
+  await manual
+  expect(quotes).toHaveBeenCalledTimes(3)
+  expect(quotes).toHaveBeenNthCalledWith(2, ['AAPL'], '')
+  expect(quotes).toHaveBeenNthCalledWith(3, ['AAPL', '00700'], '')
+  expect(service.snapshot().quotes['00700'].current).toBe(96)
+})
+
+test('休市期间持续缺失行情时按 60 秒低频重试', async ({ monitor }) => {
+  const { service, quotes } = monitor
+  vi.setSystemTime(quote.timestamp + 86_400_000)
+  quotes.mockResolvedValue([])
+  service.start()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(service.snapshot().offHours).toBe(true)
+  expect(quotes).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(59_999)
+  expect(quotes).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(quotes).toHaveBeenCalledTimes(2)
+})

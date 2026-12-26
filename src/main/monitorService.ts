@@ -1,3 +1,4 @@
+import { isHolidayMarketStatus, isMarketOpen, marketCodeOf, marketDateOf, type MarketCode } from '../shared/marketHours'
 import type { AlertEvent, AlertRules, AppSettings, MonitorSnapshot, StockQuote } from '../shared/types'
 import { validateRules, validateSettings } from '../shared/settings'
 import { createAlert } from './alertEvents'
@@ -10,6 +11,7 @@ import { normalizeSymbol, XueqiuClient } from './xueqiu'
 
 export class MonitorService {
   private quotes: Record<string, StockQuote> = {}
+  private readonly holidayDates: Partial<Record<MarketCode, string>> = {}
   private missingQuotes: string[] = []
   private lastUpdatedAt: number | null = null
   private error: string | null = null
@@ -28,24 +30,25 @@ export class MonitorService {
       this.emit()
     })
     this.scheduler = new RefreshScheduler(
-      () => this.poll(),
-      () => store.current.paused ? null : store.current.settings.pollSeconds * 1000,
+      (force) => this.poll(force),
+      () => this.delayMs(),
       () => this.emit(),
     )
   }
 
   snapshot(): MonitorSnapshot {
+    const offHours = this.isOffHours(Date.now())
     const missingError = this.missingQuotes.length
       ? `雪球未返回有效行情：${this.missingQuotes.join('、')}。请核对代码或稍后刷新。`
       : null
     return {
-      ...this.store.current, quotes: { ...this.quotes }, missingQuotes: [...this.missingQuotes],
+      ...this.store.current, offHours, quotes: { ...this.quotes }, missingQuotes: [...this.missingQuotes],
       refreshing: this.scheduler.refreshing, lastUpdatedAt: this.lastUpdatedAt, error: this.error ?? missingError,
     }
   }
 
   start() {
-    if (!this.store.current.paused) void this.refresh()
+    if (!this.store.current.paused) void this.refresh(false)
   }
 
   stop() {
@@ -88,10 +91,11 @@ export class MonitorService {
 
   saveSettings(settings: AppSettings) {
     validateSettings(settings)
-    const cookieChanged = settings.manualCookie !== this.store.current.settings.manualCookie
+    const previous = this.store.current.settings
+    const refreshNeeded = settings.manualCookie !== previous.manualCookie || settings.skipOffHours !== previous.skipOffHours
     this.store.update({ settings })
     this.emit()
-    if (cookieChanged && !this.store.current.paused) this.scheduler.requestFreshData()
+    if (refreshNeeded && !this.store.current.paused) this.scheduler.requestFreshData()
     else this.scheduler.schedule()
   }
 
@@ -102,8 +106,8 @@ export class MonitorService {
     else this.scheduler.requestFreshData()
   }
 
-  refresh() {
-    return this.scheduler.refresh()
+  refresh(force = true) {
+    return this.scheduler.refresh(force)
   }
 
   research(symbol: string) {
@@ -132,10 +136,46 @@ export class MonitorService {
     this.researchQueue.retry(id)
   }
 
-  private async poll() {
+  private isMarketActive(market: MarketCode, now: number) {
+    return isMarketOpen(market, now) && this.holidayDates[market] !== marketDateOf(market, now)
+  }
+
+  private pollingSymbols(force: boolean, now: number) {
     const { stocks, settings } = this.store.current
-    if (!stocks.length) return
-    const requested = stocks.map((stock) => stock.symbol)
+    return stocks
+      .filter(({ symbol }) => force || !settings.skipOffHours || !this.quotes[symbol] || this.isMarketActive(marketCodeOf(symbol), now))
+      .map(({ symbol }) => symbol)
+  }
+
+  private isOffHours(now = Date.now()) {
+    const { paused, settings, stocks } = this.store.current
+    return !paused && settings.skipOffHours && stocks.length > 0 &&
+      stocks.every(({ symbol }) => !this.isMarketActive(marketCodeOf(symbol), now))
+  }
+
+  private delayMs() {
+    const { paused, settings } = this.store.current
+    if (paused) return null
+    if (this.isOffHours() || (settings.skipOffHours && !this.pollingSymbols(false, Date.now()).length)) return 60_000
+    return settings.pollSeconds * 1000
+  }
+
+  private updateHolidayDates(incoming: StockQuote[], now: number) {
+    const holidays = new Map<MarketCode, boolean>()
+    for (const quote of incoming) {
+      const market = marketCodeOf(quote.symbol)
+      holidays.set(market, holidays.get(market) !== false && isHolidayMarketStatus(quote.marketStatus))
+    }
+    for (const [market, holiday] of holidays) {
+      if (!holiday) delete this.holidayDates[market]
+      else if (isMarketOpen(market, now)) this.holidayDates[market] = marketDateOf(market, now)
+    }
+  }
+
+  private async poll(force: boolean) {
+    const requested = this.pollingSymbols(force, Date.now())
+    if (!requested.length) return
+    const { settings } = this.store.current
     let incoming: StockQuote[]
     try {
       incoming = await this.market.quotes(requested, settings.manualCookie)
@@ -148,7 +188,11 @@ export class MonitorService {
     if (this.scheduler.isStopped) return
     try {
       const now = Date.now()
-      const { quotes, trends, samples, changed, signals, missing, received } = evaluateQuoteBatch(requested, incoming, this.snapshot(), now)
+      this.updateHolidayDates(incoming, now)
+      const { quotes, trends, samples, changed, signals, missing, received } = evaluateQuoteBatch(
+        requested, incoming, this.snapshot(), now,
+        (symbol) => !this.store.current.settings.skipOffHours || this.isMarketActive(marketCodeOf(symbol), now),
+      )
       this.quotes = quotes
       this.missingQuotes = missing
       const created = signals.map(({ quote, signal }) => ({ ...createAlert(quote, signal), unread: true }))

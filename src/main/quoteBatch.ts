@@ -8,6 +8,7 @@ export function evaluateQuoteBatch(
   incoming: StockQuote[],
   current: MonitorSnapshot,
   now: number,
+  canAlert: (symbol: string) => boolean = () => true,
 ) {
   const requestedSymbols = new Set(requested)
   const fresh = new Map(incoming.map((quote) => [quote.symbol, quote]))
@@ -39,7 +40,7 @@ export function evaluateQuoteBatch(
       samples[symbol] = { tradingDay: day, points: [...existing.points, point].slice(-MAX_PRICE_SAMPLES) }
     }
 
-    if (current.paused) continue
+    if (current.paused || !canAlert(symbol)) continue
     const signal = engine.evaluate(quote, { ...current.settings.rules, ...stock.rules }, now)
     if (signal) signals.push({ quote, signal })
   }

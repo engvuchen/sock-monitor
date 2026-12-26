@@ -32,7 +32,7 @@ async function run(action: Promise<void>) {
     <header>
       <img src="../../assets/icon.png" alt="" width="24" height="24" />
       <strong>股票监控</strong>
-      <span class="state" :class="data.paused ? 'paused' : data.error ? 'up' : 'running'">● {{ data.status }}</span>
+      <span class="state" :class="data.paused ? 'paused' : data.error ? 'up' : data.offHours ? 'muted' : 'running'">● {{ data.status }}</span>
       <button title="打开主界面" aria-label="打开主界面" @click="api.open()"><ArrowRightUpIcon size="19px" /></button>
     </header>
     <div class="summary">
