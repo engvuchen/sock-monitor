@@ -56,11 +56,14 @@ test('升级旧 agy 默认配置到 Codex，保留自定义 CLI 参数', ({ moni
   expect(new Store(file).current.settings.ai).toMatchObject(ai)
 })
 
-test('周末首次收到周五行情只展示报价，不写入趋势或发起调研', async ({ monitor }) => {
+test('周末首次收到周五行情记录采样，不写入趋势或发起调研', async ({ monitor }) => {
   const { service, research, notify } = monitor
   vi.setSystemTime(quote.timestamp + 86_400_000)
   await service.refresh()
   expect(service.snapshot()).toMatchObject({ quotes: { AAPL: quote }, trends: {}, alerts: [], missingQuotes: [] })
+  expect(service.snapshot().samples.AAPL).toEqual({
+    tradingDay: '2026-12-04', points: [{ timestamp: quote.timestamp, price: 97 }],
+  })
   expect(research).not.toHaveBeenCalled()
   expect(notify).not.toHaveBeenCalled()
 })
@@ -76,7 +79,8 @@ test('加载旧版 monitor.json 时按全局和个股阈值方向迁移规则与
     stocks: [{ symbol: 'AAPL', rules: {} }, { symbol: 'MSFT', rules: { dailyThreshold: 4 } }, { symbol: 'TSLA', rules: {} }],
     trends: { AAPL: trend, MSFT: trend, TSLA: { ...trend, dailyTriggered: false, lastAlertAt: null } },
   }))
-  const { settings, stocks, trends } = new Store(file).current
+  const { settings, stocks, trends, samples } = new Store(file).current
+  expect(samples).toEqual({})
   expect(settings.rules).toMatchObject({ dailyDropThreshold: 3, dailyRiseThreshold: 2 })
   expect(settings.rules).not.toHaveProperty('dailyThreshold')
   expect(stocks.map((stock) => stock.rules)).toEqual([{}, { dailyRiseThreshold: 4 }, {}])
@@ -103,7 +107,47 @@ test('并发刷新共享请求，期间新增自选和修改 Cookie 只补刷一
   expect(store.current.alerts).toHaveLength(1)
 })
 
-test('暂停期间仅更新行情，恢复后立即评估并按新间隔轮询', async ({ monitor }) => {
+test('暂停时持久化采样，同一时间戳不重复写盘，新交易日重置', async ({ monitor }) => {
+  const { service, quotes, store, directory } = monitor
+  service.setPaused(true)
+  await service.refresh()
+  const update = vi.spyOn(store, 'update')
+  quotes.mockResolvedValueOnce([{ ...quote, current: 98 }])
+  await service.refresh()
+  expect(update).not.toHaveBeenCalled()
+
+  const timestamp = quote.timestamp + 60000
+  quotes.mockResolvedValueOnce([{ ...quote, timestamp, current: 98 }])
+  await service.refresh()
+  const samples = service.snapshot().samples
+  expect(samples.AAPL.points).toEqual([{ timestamp: quote.timestamp, price: 97 }, { timestamp, price: 98 }])
+  expect(new Store(join(directory, 'data.json')).current.samples).toEqual(samples)
+
+  const monday = Date.parse('2026-12-07T15:00:00Z')
+  quotes.mockResolvedValueOnce([{ ...quote, timestamp: monday }])
+  await service.refresh()
+  expect(service.snapshot().samples.AAPL).toEqual({
+    tradingDay: '2026-12-07', points: [{ timestamp: monday, price: 97 }],
+  })
+  expect(samples.AAPL.points).toHaveLength(2)
+})
+
+test('重启后旧行情不能回退已存采样，新点只保留最近 240 个', async ({ monitor }) => {
+  const { service, quotes, store } = monitor
+  const points = Array.from({ length: 240 }, (_, i) => ({ timestamp: quote.timestamp + i, price: 97 }))
+  store.update({ paused: true, samples: { AAPL: { tradingDay: '2026-12-04', points } } })
+  const update = vi.spyOn(store, 'update')
+  quotes.mockResolvedValueOnce([{ ...quote, timestamp: quote.timestamp - 86_400_000 }])
+  await service.refresh()
+  await service.refresh()
+  expect(update).not.toHaveBeenCalled()
+  const timestamp = quote.timestamp + 240
+  quotes.mockResolvedValueOnce([{ ...quote, timestamp }])
+  await service.refresh()
+  expect(service.snapshot().samples.AAPL.points).toEqual([...points.slice(1), { timestamp, price: 97 }])
+})
+
+test('暂停期间更新行情和采样，恢复后立即评估并按新间隔轮询', async ({ monitor }) => {
   const { service, store, quotes } = monitor
   service.setPaused(true)
   service.start()
@@ -142,6 +186,7 @@ test('以响应时的个股规则评估，忽略旧行情及已删除股票', as
   await first
   expect(store.current.alerts).toEqual([])
   expect(store.current.trends.AAPL.low).toBe(97)
+  expect(store.current.samples.AAPL.points).toHaveLength(1)
   quotes.mockResolvedValueOnce([{ ...quote, timestamp: quote.timestamp - 1, current: 90 }])
   await service.refresh()
   expect(service.snapshot().quotes.AAPL).toEqual(quote)
@@ -149,6 +194,7 @@ test('以响应时的个股规则评估，忽略旧行情及已删除股票', as
   service.removeStock('AAPL')
   await last
   expect(service.snapshot()).toMatchObject({ quotes: {}, trends: {}, alerts: [], error: null })
+  expect(service.snapshot().samples).toEqual({})
 })
 
 test('趋势写入失败后，同一行情仍能再次触发告警', async ({ monitor }) => {

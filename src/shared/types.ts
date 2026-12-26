@@ -13,6 +13,16 @@ export interface StockConfig {
   rules: Partial<AlertRules>
 }
 
+export interface PriceSample {
+  timestamp: number
+  price: number
+}
+
+export interface StockSamples {
+  tradingDay: string
+  points: PriceSample[]
+}
+
 export interface StockQuote {
   symbol: string
   name: string
@@ -110,6 +120,7 @@ export interface MonitorSnapshot {
   quotes: Record<string, StockQuote>
   missingQuotes: string[]
   trends: Record<string, TrendState>
+  samples: Record<string, StockSamples>
   alerts: AlertEvent[]
   settings: AppSettings
   paused: boolean

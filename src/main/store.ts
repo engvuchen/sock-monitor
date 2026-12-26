@@ -1,5 +1,5 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import type { AlertEvent, AlertRules, AppSettings, StockConfig, TrendState } from '../shared/types'
+import type { AlertEvent, AlertRules, AppSettings, StockConfig, StockSamples, TrendState } from '../shared/types'
 import { DEFAULT_SETTINGS, validateSettings } from '../shared/settings'
 
 interface StoredData {
@@ -7,6 +7,7 @@ interface StoredData {
   stocks: StockConfig[]
   alerts: AlertEvent[]
   trends: Record<string, TrendState>
+  samples: Record<string, StockSamples>
   paused: boolean
 }
 
@@ -42,7 +43,7 @@ export class Store {
       ai.timeoutSeconds = DEFAULT_SETTINGS.ai.timeoutSeconds
     }
     validateSettings(settings)
-    this.data = { stocks: [], alerts: [], trends: {}, paused: false, ...saved, settings }
+    this.data = { stocks: [], alerts: [], trends: {}, samples: {}, paused: false, ...saved, settings }
     for (const stock of this.data.stocks) {
       const oldRules: SavedRules = stock.rules
       stock.rules = migrateRules(oldRules)

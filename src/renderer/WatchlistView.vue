@@ -7,7 +7,8 @@ import { Space as TSpace } from 'tdesign-vue-next/es/space'
 import TTable from 'tdesign-vue-next/es/table/base-table'
 import 'tdesign-vue-next/es/table/style/index.css'
 import { Tooltip as TTooltip } from 'tdesign-vue-next/es/tooltip'
-import type { MonitorSnapshot, StockConfig, StockQuote, TrendState } from '../shared/types'
+import type { MonitorSnapshot, StockConfig, StockQuote } from '../shared/types'
+import PriceSparkline from './PriceSparkline.vue'
 import { displayChange, displayNumber, displayPercent, displayTime, isLiveAlert, marketOf, moveClass, moveTheme } from './format'
 
 const StockRulesDialog = defineAsyncComponent(() => import('./StockRulesDialog.vue'))
@@ -37,8 +38,6 @@ interface WatchlistRow {
   symbol: string
   stock: StockConfig
   quote?: StockQuote
-  trend?: TrendState
-  steps: { label: string; value: number; anchor?: number | null; change?: number }[]
 }
 
 const query = computed(() => search.value.trim().toLowerCase())
@@ -46,18 +45,7 @@ const rows = computed<WatchlistRow[]>(() => snapshot.stocks.flatMap((stock) => {
   const { symbol } = stock
   const quote = snapshot.quotes[symbol]
   if (!symbol.toLowerCase().includes(query.value) && !quote?.name.toLowerCase().includes(query.value)) return []
-  const trend = snapshot.trends[symbol]
-  const rules = { ...snapshot.settings.rules, ...stock.rules }
-  const steps = [
-    { label: '续跌', value: rules.stepDown, anchor: trend?.anchor },
-    { label: '续涨', value: rules.stepUp, anchor: trend?.riseAnchor },
-  ].flatMap(({ label, value, anchor }) => value === null ? [] : [{
-    label, value, anchor, change: quote && anchor ? (quote.current / anchor - 1) * 100 : undefined,
-  }])
-  return [{
-    symbol, stock, quote, trend,
-    steps,
-  }]
+  return [{ symbol, stock, quote }]
 }))
 
 const columns: BaseTableCol[] = [
@@ -65,7 +53,7 @@ const columns: BaseTableCol[] = [
   { colKey: 'price', title: '现价 / 昨收', minWidth: 98 },
   { colKey: 'change', title: '涨跌幅', minWidth: 95 },
   { colKey: 'range', title: '日高 / 日低', minWidth: 98 },
-  { colKey: 'trend', title: '涨跌锚点', minWidth: 145 },
+  { colKey: 'sparkline', title: '分时走势', minWidth: 220 },
   { colKey: 'actions', title: '操作', width: 112 },
 ]
 
@@ -159,13 +147,8 @@ function research(stockSymbol: string) {
         <strong class="number">{{ displayNumber(row.quote?.high) }}</strong>
         <small class="cell-meta number">{{ displayNumber(row.quote?.low) }}</small>
       </template>
-      <template #trend="{ row }: { row: WatchlistRow }">
-        <small v-for="step in row.steps" :key="step.label" class="cell-meta">
-          {{ step.label }} {{ step.value }}% · <strong class="number">{{ displayNumber(step.anchor) }}</strong>
-          <span v-if="step.change !== undefined" class="number" :class="moveClass(step.change)">{{ displayPercent(step.change) }}</span>
-        </small>
-        <small class="cell-meta number">{{ row.trend?.tradingDay ?? '未建立' }}</small>
-        <t-tag v-if="row.trend?.dailyDropTriggered || row.trend?.dailyRiseTriggered" class="trend-tag" theme="primary" variant="light" size="small">已触发昨收阈值</t-tag>
+      <template #sparkline="{ row }: { row: WatchlistRow }">
+        <PriceSparkline :points="snapshot.samples[row.symbol]?.points ?? []" :last-close="row.quote?.lastClose" />
       </template>
       <template #actions="{ row }: { row: WatchlistRow }">
         <t-space :size="2" align="center">

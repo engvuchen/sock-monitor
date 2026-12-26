@@ -114,9 +114,9 @@ small { font: var(--td-font-body-small); }
 .watchlist-card .t-table :is(td, th):first-child { padding-left: var(--td-size-8); }
 .stock-name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--td-size-2) var(--td-size-4); }
 .cell-meta { display: block; margin-top: var(--td-size-2); color: var(--td-text-color-secondary); white-space: nowrap; }
-.cell-meta strong { color: var(--td-text-color-primary); }
-.cell-meta strong + span { margin-left: var(--td-size-2); }
-.trend-tag { margin-top: var(--td-size-2); }
+.price-sparkline { display: flex; align-items: center; gap: var(--td-size-4); white-space: nowrap; }
+.price-sparkline svg { width: 200px; height: var(--td-size-12); }
+.price-sparkline svg:has(+ small) { width: var(--td-size-15); }
 .action-trigger { display: inline-flex; }
 .panel-empty { padding-block: var(--td-size-12); }
 

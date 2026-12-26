@@ -64,11 +64,14 @@ export class MonitorService {
   }
 
   removeStock(symbol: string) {
-    const { stocks, trends, settings } = this.store.current
+    const { stocks, trends, samples, settings } = this.store.current
     const remainingTrends = { ...trends }
+    const remainingSamples = { ...samples }
     delete remainingTrends[symbol]
+    delete remainingSamples[symbol]
     this.store.update({
       stocks: stocks.filter((stock) => stock.symbol !== symbol), trends: remainingTrends,
+      samples: remainingSamples,
       settings: settings.traySymbol === symbol ? { ...settings, traySymbol: '' } : settings,
     })
     delete this.quotes[symbol]
@@ -145,11 +148,11 @@ export class MonitorService {
     if (this.scheduler.isStopped) return
     try {
       const now = Date.now()
-      const { quotes, trends, changed, signals, missing, received } = evaluateQuoteBatch(requested, incoming, this.snapshot(), now)
+      const { quotes, trends, samples, changed, signals, missing, received } = evaluateQuoteBatch(requested, incoming, this.snapshot(), now)
       this.quotes = quotes
       this.missingQuotes = missing
       const created = signals.map(({ quote, signal }) => ({ ...createAlert(quote, signal), unread: true }))
-      if (changed) this.store.update({ trends, alerts: [...created, ...this.store.current.alerts] })
+      if (changed) this.store.update({ trends, samples, alerts: [...created, ...this.store.current.alerts] })
       if (received) this.lastUpdatedAt = now
       this.error = null
       for (const alert of created) this.researchQueue.start(alert)

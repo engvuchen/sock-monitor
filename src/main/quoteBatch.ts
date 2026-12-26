@@ -1,5 +1,7 @@
 import type { AlertSignal, MonitorSnapshot, StockQuote } from '../shared/types'
-import { AlertEngine } from './alertEngine'
+import { AlertEngine, tradingDay } from './alertEngine'
+
+const MAX_PRICE_SAMPLES = 240
 
 export function evaluateQuoteBatch(
   requested: string[],
@@ -11,6 +13,7 @@ export function evaluateQuoteBatch(
   const fresh = new Map(incoming.map((quote) => [quote.symbol, quote]))
   const engine = new AlertEngine(current.trends)
   const quotes = { ...current.quotes }
+  const samples = { ...current.samples }
   const signals: { quote: StockQuote, signal: AlertSignal }[] = []
   const missing: string[] = []
   let received = false
@@ -25,12 +28,24 @@ export function evaluateQuoteBatch(
     }
     received = true
     quotes[symbol] = quote
+
+    // 采样跟随行情交易日，独立于预警暂停状态和本机日期。
+    const day = tradingDay(quote)
+    const existing = samples[symbol]
+    const point = { timestamp: quote.timestamp, price: quote.current }
+    if (!existing || day > existing.tradingDay) {
+      samples[symbol] = { tradingDay: day, points: [point] }
+    } else if (day === existing.tradingDay && quote.timestamp > existing.points[existing.points.length - 1].timestamp) {
+      samples[symbol] = { tradingDay: day, points: [...existing.points, point].slice(-MAX_PRICE_SAMPLES) }
+    }
+
     if (current.paused) continue
     const signal = engine.evaluate(quote, { ...current.settings.rules, ...stock.rules }, now)
     if (signal) signals.push({ quote, signal })
   }
 
   const trends = engine.snapshot()
-  const changed = Object.keys(trends).some((symbol) => trends[symbol] !== current.trends[symbol])
-  return { quotes, trends, changed, signals, missing, received }
+  const changed = current.stocks.some(({ symbol }) =>
+    trends[symbol] !== current.trends[symbol] || samples[symbol] !== current.samples[symbol])
+  return { quotes, trends, samples, changed, signals, missing, received }
 }
