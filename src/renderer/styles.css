@@ -38,6 +38,8 @@ small { font: var(--td-font-body-small); }
 }
 .topbar nav button:hover, .topbar nav [aria-current] { color: var(--td-text-color-brand); }
 .topbar nav [aria-current] { border-color: currentColor; font: var(--td-font-title-small); }
+.topbar nav .t-badge { display: inline-flex; }
+.topbar nav .t-badge sup { position: static; transform: none; }
 .workspace-content, .system-info {
   padding-inline: var(--sm-workspace-inset);
 }

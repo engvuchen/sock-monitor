@@ -11,8 +11,11 @@ describe('displayReportTime', () => {
     expect(displayReportTime(monday, sunday)).toBe('周一 00:00:00')
   })
 
-  it('周日最后一毫秒仍在本周，到周一即显示完整日期', () => {
-    expect(displayReportTime(nextMonday - 1, sunday)).toBe('周日 23:59:59')
+  it('当天显示今天，周日最后一毫秒仍在本周，到周一即显示完整日期', () => {
+    const thursday = new Date(2026, 0, 1, 12).getTime()
+    expect(displayReportTime(new Date(2026, 0, 4, 0, 0, 0).getTime(), sunday)).toBe('今天 00:00:00')
+    expect(displayReportTime(nextMonday - 1, sunday)).toBe('今天 23:59:59')
+    expect(displayReportTime(nextMonday - 1, thursday)).toBe('周日 23:59:59')
     expect(displayReportTime(nextMonday - 1000, nextMonday)).toBe(displayTime(nextMonday - 1000))
   })
 

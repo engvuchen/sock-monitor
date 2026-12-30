@@ -19,7 +19,8 @@ export function displayReportTime(value: number, now = Date.now()): string {
   if (value < start.getTime() || value >= end.getTime()) return displayTime(value)
 
   const date = new Date(value)
-  return `周${weekdays[date.getDay()]} ${date.toTimeString().slice(0, 8)}`
+  const day = date.getDate() === today.getDate() ? '今天' : `周${weekdays[date.getDay()]}`
+  return `${day} ${date.toTimeString().slice(0, 8)}`
 }
 
 export function reportStockOptions(alerts: AlertEvent[]) {
